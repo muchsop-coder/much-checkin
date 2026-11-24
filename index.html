@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
-<script>window.MUCH_API="https://script.google.com/macros/s/AKfycbxm7E3cd74m2vPfRfgv21yOJHj4bFNCx6yhYqUn3fgDASt8yFFnxJV11W15QvhqgnH4/exec";window.MUCH_BUILD="v26";</script>
+<script>window.MUCH_API="https://script.google.com/macros/s/AKfycbxm7E3cd74m2vPfRfgv21yOJHj4bFNCx6yhYqUn3fgDASt8yFFnxJV11W15QvhqgnH4/exec";window.MUCH_BUILD="v27";</script>
 
 
 <meta charset="utf-8">
@@ -175,7 +175,7 @@ textarea.input{min-height:120px;resize:vertical;line-height:1.6}
 .video{position:relative;border-radius:var(--r);overflow:hidden;background:#000;aspect-ratio:16/9;margin-bottom:10px}
 .video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .video .block-pop{position:absolute;right:0;top:0;width:80px;height:64px;z-index:3}
-.clipcards{display:grid;gap:10px}.clipcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:8px;cursor:pointer;font:inherit;color:inherit}.clipcard .cth{position:relative;flex:0 0 120px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#3b2a12;display:flex;align-items:center;justify-content:center}.clipcard .cth img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.clipcard .cth .ti{position:relative;font-size:30px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)}.clipcard .cnm{display:flex;flex-direction:column;gap:2px;font-weight:600}.clipcard .cnm .tiny{font-weight:400}
+.clipcards{display:grid;gap:10px}.stepclips{margin-bottom:16px;padding-bottom:16px;border-bottom:1px dashed var(--line)}.stepclips .sch{font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:6px}.clipcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:8px;cursor:pointer;font:inherit;color:inherit}.clipcard .cth{position:relative;flex:0 0 120px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:#3b2a12;display:flex;align-items:center;justify-content:center}.clipcard .cth img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.clipcard .cth .ti{position:relative;font-size:30px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)}.clipcard .cnm{display:flex;flex-direction:column;gap:2px;font-weight:600}.clipcard .cnm .tiny{font-weight:400}
 .dtitle{margin:16px 0 4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .prices{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
 .price{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:6px 14px}
@@ -789,7 +789,6 @@ function renderMenu(m) {
   if (m.yieldQty) prices += (LANG === 'my' ? '<div class="price"><div class="tiny">တစ်ကြိမ်ချက်လျှင် ရရှိမှု</div><b>' : '<div class="price"><div class="tiny">ทำ 1 ครั้งได้</div><b>') + money(m.yieldQty) + '</b> ' + esc(m.yieldUnit) + '</div>';
 
   var tabs = [{ k: 'ing', t: (LANG === 'my' ? 'ကုန်ကြမ်း' : 'วัตถุดิบ'), i: 'ti-basket' }, { k: 'tool', t: (LANG === 'my' ? 'ကိရိယာ' : 'อุปกรณ์'), i: 'ti-tools-kitchen-2' }, { k: 'step', t: (LANG === 'my' ? 'ပြုလုပ်နည်း' : 'วิธีทำ'), i: 'ti-list-numbers' }, { k: 'plate', t: (LANG === 'my' ? 'ပန်းကန်ပြင်ဆင်ခြင်း' : 'จัดจาน'), i: 'ti-photo' }];
-  if (m.clips.length) tabs.splice(3, 0, { k: 'clip', t: (LANG === 'my' ? 'ဗီဒီယို' : 'คลิปสอน') + ' (' + m.clips.length + ')', i: 'ti-movie' });
   if (A.cost) tabs.push({ k: 'cost', t: (LANG === 'my' ? 'ကုန်ကျစရိတ်' : 'ต้นทุน'), i: 'ti-lock' });
 
   var ing = '<ul class="ilist">' + (m.lines.length ? m.lines.map(function (l, i) {
@@ -839,12 +838,12 @@ function renderMenu(m) {
   if (A.status) acts += '<button class="btn danger" onclick="delMenu(\'' + m.id + (LANG === 'my' ? '\')"><i class="ti ti-trash"></i>ဖျက်</button>' : '\')"><i class="ti ti-trash"></i>ลบ</button>');
 
   var html = '<div style="margin-top:16px">' + media + '</div>' +
-    '<div class="dtitle"><h1 style="flex-basis:100%">' + esc(m.name) + '</h1>' + badges + (m.clips.length ? '<a class="badge orange" style="cursor:pointer;text-decoration:none" onclick="showTab(\'clip\');$(\'#tabs\').scrollIntoView({behavior:\'smooth\'})"><i class="ti ti-player-play" style="font-size:15px"></i>' + (LANG === 'my' ? 'ဗီဒီယို ကြည့်ရန်' : 'ดูคลิป') + '</a>' : '') + '</div>' +
+    '<div class="dtitle"><h1 style="flex-basis:100%">' + esc(m.name) + '</h1>' + badges + (m.clips.length ? '<a class="badge orange" style="cursor:pointer;text-decoration:none" onclick="showTab(\'step\');$(\'#tabs\').scrollIntoView({behavior:\'smooth\'})"><i class="ti ti-player-play" style="font-size:15px"></i>' + (LANG === 'my' ? 'ဗီဒီယို ကြည့်ရန်' : 'ดูคลิป') + '</a>' : '') + '</div>' +
     (prices ? '<div class="prices">' + prices + '</div>' : '') +
     '<div class="tabs" id="tabs">' + tabs.map(function (t, i) { return '<button class="' + (i === 0 ? 'on' : '') + '" data-k="' + t.k + '" onclick="showTab(\'' + t.k + '\')"><i class="ti ' + t.i + '"></i>' + t.t + '</button>'; }).join('') + '</div>' +
     '<div class="card pad" style="margin-top:4px">' +
     '<div class="tabpane" data-k="ing">' + ing + '</div><div class="tabpane hidden" data-k="tool">' + tool + '</div>' +
-    '<div class="tabpane hidden" data-k="step">' + step + '</div>' + (m.clips.length ? '<div class="tabpane hidden" data-k="clip">' + clipCards(m.clips) + '</div>' : '') + '<div class="tabpane hidden" data-k="plate">' + plate + '</div>' +
+    '<div class="tabpane hidden" data-k="step">' + (m.clips.length ? '<div class="stepclips"><div class="sch"><i class="ti ti-movie"></i> ' + (LANG === 'my' ? 'သင်ကြားမှု ဗီဒီယို' : 'คลิปสอน') + ' (' + m.clips.length + ')</div>' + clipCards(m.clips) + '</div>' : '') + step + '</div>' + '<div class="tabpane hidden" data-k="plate">' + plate + '</div>' +
     (A.cost ? '<div class="tabpane hidden" data-k="cost">' + cost + '</div>' : '') + '</div>' +
     (acts ? '<div class="actions">' + acts + '</div>' : '') +
     (LANG === 'my' ? '<div class="tiny" style="margin:10px 0 20px">နောက်ဆုံး ပြင်ဆင်ချိန် ' : '<div class="tiny" style="margin:10px 0 20px">แก้ไขล่าสุด ') + esc(String(m.updatedAt || '')) + (LANG === 'my' ? ' ပြင်သူ ' : ' โดย ') + esc(m.updatedBy || '') + '</div>';
