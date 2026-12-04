@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
-<script>window.MUCH_API="https://script.google.com/macros/s/AKfycbxm7E3cd74m2vPfRfgv21yOJHj4bFNCx6yhYqUn3fgDASt8yFFnxJV11W15QvhqgnH4/exec";window.MUCH_BUILD="v27";</script>
+<script>window.MUCH_API="https://script.google.com/macros/s/AKfycbxm7E3cd74m2vPfRfgv21yOJHj4bFNCx6yhYqUn3fgDASt8yFFnxJV11W15QvhqgnH4/exec";window.MUCH_BUILD="v29";</script>
 
 
 <meta charset="utf-8">
@@ -195,6 +195,17 @@ textarea.input{min-height:120px;resize:vertical;line-height:1.6}
 .ilist .tx{flex:1;min-width:0}
 .ilist .q{font-size:13.5px;color:var(--ink-3)}
 .ilist .c{font-size:14px;color:var(--ink-2);white-space:nowrap;text-align:right}
+.ingh{font-size:16px;margin:14px 0 6px;color:var(--brand-dark)}
+.ingh:first-child{margin-top:2px}
+table.ingt{border-collapse:collapse;width:100%;font-size:15px}
+table.ingt th{background:var(--brand-50);font-weight:500;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.ingt td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+table.ingt tr:last-child td{border-bottom:0}
+table.ingt .n{text-align:right;white-space:nowrap}
+table.ingt td:nth-child(3){white-space:nowrap;color:var(--ink-2)}
+table.ingt tbody tr{cursor:pointer}
+table.ingt tbody tr:active td{background:var(--brand-50)}
+table.ingt .pi{font-size:15px;color:var(--ink-3)}
 .steps{list-style:none;margin:0;padding:0;counter-reset:s}
 .steps li{display:flex;gap:12px;padding:12px 0;border-bottom:1px dashed var(--line)}
 .steps li:last-child{border-bottom:0}
@@ -686,7 +697,7 @@ function route() {
     case 'sales': return S.can.sales ? viewSales(p[1]) : go('#/work');
     case 'salesmonth': return S.can.sales ? viewSalesMonth() : go('#/work');
     case 'bills': return S.can.sales ? viewBills() : go('#/work');
-    case 'closephotos': return viewClosePhotos();
+    case 'closephotos': return viewClosePhotos(p[1]);
     case 'recon': return S.can.cost ? (p[1] ? viewReconDay(p[1]) : viewRecon()) : go('#/work');
     case 'gposmap': return S.can.cost ? viewGposMap() : go('#/work');
     case 'gpos': return (S.can.stockIn || S.can.cost) ? viewGposHub() : go('#/work');
@@ -791,14 +802,27 @@ function renderMenu(m) {
   var tabs = [{ k: 'ing', t: (LANG === 'my' ? 'ကုန်ကြမ်း' : 'วัตถุดิบ'), i: 'ti-basket' }, { k: 'tool', t: (LANG === 'my' ? 'ကိရိယာ' : 'อุปกรณ์'), i: 'ti-tools-kitchen-2' }, { k: 'step', t: (LANG === 'my' ? 'ပြုလုပ်နည်း' : 'วิธีทำ'), i: 'ti-list-numbers' }, { k: 'plate', t: (LANG === 'my' ? 'ပန်းကန်ပြင်ဆင်ခြင်း' : 'จัดจาน'), i: 'ti-photo' }];
   if (A.cost) tabs.push({ k: 'cost', t: (LANG === 'my' ? 'ကုန်ကျစရိတ်' : 'ต้นทุน'), i: 'ti-lock' });
 
-  var ing = '<ul class="ilist">' + (m.lines.length ? m.lines.map(function (l, i) {
-    var key = m.id + ':' + i;
-    var right = A.cost ? '<div class="c">' + (l.cost ? money(l.cost, 2) + (LANG === 'my' ? ' ฿' : ' ฿') : '') + (l.linked ? (LANG === 'my' ? '<div><span class="badge green" style="font-size:11.5px">ကုန်လှောင်</span></div>' : '<div><span class="badge green" style="font-size:11.5px">คลัง</span></div>') : '') + '</div>' : '';
-    var link = l.refType === 'prep' && l.refId ? ' <a onclick="event.stopPropagation();go(\'#/menu/' + esc(l.refId) + (LANG === 'my' ? '\')" class="badge orange" style="text-decoration:none;cursor:pointer">ချက်နည်း ကြည့်ရန် ' : '\')" class="badge orange" style="text-decoration:none;cursor:pointer">ดูสูตร ') + esc(l.refName || '') + '</a>' : '';
-    return '<li class="' + (S.done[key] ? 'done' : '') + '" onclick="toggleDone(\'' + key + '\',this)"><span class="check"><i class="ti ti-check" style="font-size:18px"></i></span><div class="tx">' + esc(l.text) + link +
-      (l.qty !== '' && l.qty !== null && String(l.text).indexOf(String(l.qty)) < 0 ? '<div class="q">' + esc(money(l.qty)) + ' ' + esc(l.unit) + '</div>' : '') + '</div>' + right + '</li>';
-  }).join('') : (LANG === 'my' ? '<li class="muted" style="cursor:default">ကုန်ကြမ်း မထည့်ရသေးပါ</li>' : '<li class="muted" style="cursor:default">ยังไม่ได้ใส่วัตถุดิบ</li>')) + '</ul>' +
-    (m.lines.length ? (LANG === 'my' ? '<div class="tiny" style="margin-top:6px">ပြင်ဆင်ပြီးကြောင်း အမှန်ခြစ်ရန် စာရင်းကို နှိပ်ပါ</div>' : '<div class="tiny" style="margin-top:6px">แตะที่รายการเพื่อติ๊กว่าเตรียมแล้ว</div>') : '');
+  var ing;
+  S.curLines = m.lines;
+  if (!m.lines.length) ing = (LANG === 'my' ? '<p class="muted">ကုန်ကြမ်း မထည့်ရသေးပါ</p>' : '<p class="muted">ยังไม่ได้ใส่วัตถุดิบ</p>');
+  else {
+    var ingG = [], ingGi = {};
+    m.lines.forEach(function (l, i) {
+      var mm = String(l.text || '').match(/^\s*\[([^\]]+)\]\s*([\s\S]*)$/);
+      var gname = mm ? mm[1] : '', nm = mm ? mm[2] : String(l.text || '');
+      if (!(gname in ingGi)) { ingGi[gname] = ingG.length; ingG.push({ g: gname, rows: [] }); }
+      ingG[ingGi[gname]].rows.push({ l: l, i: i, nm: nm });
+    });
+    ing = ingG.map(function (G) {
+      return (G.g ? '<h3 class="ingh">' + esc(G.g) + '</h3>' : '') + '<div class="tablewrap"><table class="ingt"><thead><tr><th>' + (LANG === 'my' ? 'ကုန်ကြမ်း' : 'วัตถุดิบ') + '</th><th class="n">' + (LANG === 'my' ? 'ပမာဏ' : 'ปริมาณ') + '</th><th>' + (LANG === 'my' ? 'ယူနစ်' : 'หน่วย') + '</th>' + (A.cost ? '<th class="n">' + (LANG === 'my' ? 'ကုန်ကျစရိတ်' : 'ต้นทุน') + '</th>' : '') + '</tr></thead><tbody>' +
+        G.rows.map(function (r) {
+          var l = r.l, hasQ = l.qty !== '' && l.qty !== null && l.qty !== undefined;
+          var link = l.refType === 'prep' && l.refId ? ' <a onclick="event.stopPropagation();go(\'#/menu/' + esc(l.refId) + '\')" class="badge orange" style="text-decoration:none;cursor:pointer">' + (LANG === 'my' ? 'ချက်နည်း ကြည့်ရန် ' : 'ดูสูตร ') + esc(l.refName || '') + '</a>' : '';
+          return '<tr onclick="ingPhoto(' + r.i + ')"><td><span class="nm">' + esc(r.nm) + '</span> <i class="ti ti-photo pi"></i>' + link + '</td><td class="n">' + (hasQ ? esc(money(l.qty)) : '') + '</td><td>' + (hasQ ? esc(l.unit || '') : '') + '</td>' +
+            (A.cost ? '<td class="n">' + (l.cost ? money(l.cost, 2) + ' ฿' : '') + (l.linked ? '<div><span class="badge green" style="font-size:11px">' + (LANG === 'my' ? 'ကုန်လှောင်' : 'คลัง') + '</span></div>' : '') + '</td>' : '') + '</tr>';
+        }).join('') + '</tbody></table></div>';
+    }).join('') + (LANG === 'my' ? '<div class="tiny">ပုံကြည့်ရန် ကုန်ကြမ်းကို နှိပ်ပါ</div>' : '<div class="tiny">แตะที่วัตถุดิบเพื่อดูรูป</div>');
+  }
 
   var tool = m.equipment ? '<ul class="steps">' + String(m.equipment).split(/\n/).filter(function (x) { return x.trim(); }).map(function (x) { return '<li><span class="no" style="background:var(--green)"><i class="ti ti-check" style="font-size:18px"></i></span><div>' + esc(x.replace(/^[-•]\s*/, '')) + '</div></li>'; }).join('') + '</ul>' : (LANG === 'my' ? '<p class="muted">ကိရိယာ မထည့်ရသေးပါ</p>' : '<p class="muted">ยังไม่ได้ใส่อุปกรณ์</p>');
 
@@ -852,6 +876,29 @@ function renderMenu(m) {
 function showTab(k) {
   $$('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.k === k); });
   $$('.tabpane').forEach(function (p) { p.classList.toggle('hidden', p.dataset.k !== k); });
+}
+function ingPhoto(i) {
+  var l = (S.curLines || [])[i]; if (!l) return;
+  var nm = String(l.text || '').replace(/^\s*\[[^\]]+\]\s*/, '');
+  var big = function (u) { return String(u || '').replace(/sz=w\d+/, 'sz=w800'); };
+  var show = function (url, sub) {
+    var body = (url ? '<img src="' + esc(big(url)) + '" style="width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:var(--brand-50);min-height:120px" alt="">' : (LANG === 'my' ? '<p class="muted">ဤကုန်ကြမ်း ပုံ မရှိသေးပါ</p>' : '<p class="muted">ยังไม่มีรูปวัตถุดิบนี้</p>')) +
+      (sub ? '<div class="small" style="margin-top:8px">' + sub + '</div>' : '') +
+      (l.refType === 'prep' && l.refId ? '<button class="btn block" style="margin-top:12px" onclick="closeModal();go(\'#/menu/' + esc(l.refId) + '\')">' + (LANG === 'my' ? 'ချက်နည်း ကြည့်ရန်' : 'ดูสูตร') + '</button>' : '');
+    modal(nm, body);
+  };
+  if (l.refType === 'prep') {
+    var pm = (S.menus || []).filter(function (x) { return x.id === l.refId; })[0];
+    return show(pm && pm.thumb, esc(l.refName || ''));
+  }
+  var pick = function (list) {
+    var x = null, key = nm.trim();
+    if (l.refType === 'ing' && l.refId) x = list.filter(function (y) { return y.id === l.refId; })[0];
+    if (!x) x = list.filter(function (y) { return String(y.name).trim() === key; })[0];
+    show(x && x.thumb, x ? esc(x.name) + (x.brand ? ' · ' + esc(x.brand) : '') : '');
+  };
+  if (S.ings) pick(S.ings);
+  else call('listIngredients', {}, { silent: true }).then(function (x) { S.ings = x; pick(x || []); }).catch(function () { });
 }
 function toggleDone(key, li) { S.done[key] = !S.done[key]; li.classList.toggle('done', !!S.done[key]); }
 function printMenu() { document.body.classList.add('print-all'); $$('.tabpane').forEach(function (p) { p.classList.remove('hidden'); }); setTimeout(function () { window.print(); document.body.classList.remove('print-all'); showTab('ing'); }, 50); }
@@ -1323,7 +1370,7 @@ function viewSettings() {
   if (!S.can.users && !S.can.admin) { shell('settings', (LANG === 'my' ? 'ကျွန်ုပ်၏ အကောင့်' : 'บัญชีของฉัน'), me); return; }
   shell('settings', (LANG === 'my' ? 'ဆက်တင်' : 'ตั้งค่า'), me + '<div id="adm"><div class="skel" style="height:200px"></div></div>');
   Promise.all([S.can.users ? call('listUsers', {}, { silent: true }) : Promise.resolve(null), S.can.admin ? call('getLogs', {}, { silent: true }) : Promise.resolve(null)])
-    .then(function (r) { S.users = r[0]; S.logs = r[1]; renderAdmin(); }).catch(function () { });
+    .then(function (r) { S.users = r[0]; S.logs = r[1]; renderAdmin(); openUserAfter_(); }).catch(function () { });
 }
 function permShort(u) { return u.roleName; }
 function renderAdmin() {
@@ -2104,6 +2151,7 @@ var NOTIF_LINK = { leave: '#/leave', tasks: '#/tasks', roster: '#/roster', atten
 function viewNotifs() {
   shell('team', (LANG === 'my' ? 'အသိပေးချက်' : 'แจ้งเตือน'), '<div class="skel" style="height:300px;margin-top:16px"></div>', { back: '#/team' });
   call('notifs', {}, { silent: true }).then(function (list) {
+    S.notifList = list;
     var html = (LANG === 'my' ? '<div class="row" style="margin:16px 0 10px"><h2 class="grow">အသိပေးချက်</h2>' : '<div class="row" style="margin:16px 0 10px"><h2 class="grow">แจ้งเตือน</h2>') + (list.some(function (n) { return !n.read; }) ? (LANG === 'my' ? '<button class="btn small" onclick="readAll()"><i class="ti ti-checks"></i>အားလုံး ဖတ်ပြီး</button>' : '<button class="btn small" onclick="readAll()"><i class="ti ti-checks"></i>อ่านทั้งหมด</button>') : '') + '</div>' +
       '<div class="card list">' + (list.length ? list.map(function (n) {
         return '<div class="item notif' + (n.read ? '' : ' unread') + '" onclick="openNotif(\'' + n.id + '\',\'' + esc(n.link) + '\')"><i class="ti ti-bell" style="color:var(--brand)"></i><div class="grow"><b>' + esc(n.title) + '</b><div class="small" style="white-space:pre-wrap">' + esc(n.body) + '</div><div class="tiny">' + esc(n.createdAt) + '</div></div></div>';
@@ -2117,7 +2165,16 @@ function lineHint() {
 }
 function openNotif(id, link) {
   call('readNotifs', { ids: [id] }, { silent: true }).then(function (b) { if (S.team) S.team.badges = b; }).catch(function () { });
+  var n = (S.notifList || []).filter(function (x) { return x.id === id; })[0];
+  if (link === 'closephotos' && n && /^\d{4}-\d{2}-\d{2}/.test(String(n.createdAt))) return go('#/closephotos/' + String(n.createdAt).slice(0, 10));
+  if (link === '#/admin' && n && String(n.title).indexOf('ใบหน้า') >= 0) S.openUserName = String(n.body || '').split(' ')[0];
   if (NOTIF_LINK[link]) go(NOTIF_LINK[link]);
+}
+function openUserAfter_() {
+  var nm = S.openUserName; S.openUserName = '';
+  if (!nm || !S.users) return;
+  var u = S.users.filter(function (x) { return x.name === nm && !x.pending; })[0];
+  if (u) editUser(u.username);
 }
 function readAll() { call('readNotifs', { all: true }, { silent: true }).then(function (b) { if (S.team) S.team.badges = b; viewNotifs(); }).catch(function () { }); }
 
