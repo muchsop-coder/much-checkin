@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
-<script>window.MUCH_API="https://script.google.com/macros/s/AKfycbxm7E3cd74m2vPfRfgv21yOJHj4bFNCx6yhYqUn3fgDASt8yFFnxJV11W15QvhqgnH4/exec";window.MUCH_BUILD="v30";</script>
+<script>window.MUCH_API="https://script.google.com/macros/s/AKfycbxm7E3cd74m2vPfRfgv21yOJHj4bFNCx6yhYqUn3fgDASt8yFFnxJV11W15QvhqgnH4/exec";window.MUCH_BUILD="v32";</script>
 
 
 <meta charset="utf-8">
@@ -388,7 +388,7 @@ var WEB = !!(window.MUCH_API && !(window.google && google.script && google.scrip
  
 var READ_ACTIONS = ('workHome teamHome getMenu getPage listIngredients priceHistory costReport listUsers listClips notifs myTasks listTasks ' +
   'listLeaves roster myAttendance attendanceDay attendanceMonth checklist checklistMonth stockCount stockItem stockMonth moveReport ' +
-  'salesDay salesMonth listBills recon reconMonth gposStock gposMap closePhotos lineStatus').split(' ');
+  'salesDay salesMonth listBills recon reconMonth gposStock gposMap closePhotos lineStatus shopList buyList buyStores').split(' ');
 var NO_CACHE = ['getPhoto', 'downloadImage', 'storage', 'getLogs', 'bootstrap', 'ping', 'needsSetup', 'login'];
 function isRead(a) { return READ_ACTIONS.indexOf(a) >= 0; }
 function webFetch(action, payload, ms, rid) {
@@ -427,7 +427,7 @@ function rcClear() { RC = {}; RCG++; }
 var PUBLIC_ACTIONS = ['login', 'register', 'needsSetup', 'firstAdmin', 'ping'];
 function uiBusy() {
   var a = document.activeElement, t = a && a.tagName;
-  return !!(t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || $('#overlay') || _lc || /^#\/(edit|settings|stockitems|sales\/)/.test(location.hash));
+  return !!(t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || $('#overlay') || $('#cookov') || _lc || /^#\/(edit|settings|stockitems|sales\/)/.test(location.hash));
 }
 function redraw() { var y = window.scrollY; route(); window.scrollTo(0, y); }
 function call(action, payload, opts) {
@@ -624,7 +624,7 @@ function boot(pre) {
   var c = null; try { c = JSON.parse(store('much_boot') || 'null'); } catch (e) { }
   if (WEB && c && c.k === bootKey() && c.d && c.d.me) {
     
-    var old = JSON.stringify(c.d); applyBoot(c.d); goStart();
+    var old = JSON.stringify(c.d); applyBoot(c.d); S.workBoot = false; goStart(); 
     return call('bootstrap', {}, { silent: true, quiet: true, bg: true }).then(function (d) {
       saveBoot(d); applyBoot(d);
       if (JSON.stringify(d) !== old && !uiBusy()) redraw();
@@ -698,6 +698,8 @@ function route() {
     case 'salesmonth': return S.can.sales ? viewSalesMonth() : go('#/work');
     case 'bills': return S.can.sales ? viewBills() : go('#/work');
     case 'closephotos': return viewClosePhotos(p[1]);
+    case 'shoplist': return viewShopList();
+    case 'buy': return (S.can.editPrice || S.can.stockIn) ? viewBuy() : go('#/work');
     case 'recon': return S.can.cost ? (p[1] ? viewReconDay(p[1]) : viewRecon()) : go('#/work');
     case 'gposmap': return S.can.cost ? viewGposMap() : go('#/work');
     case 'gpos': return (S.can.stockIn || S.can.cost) ? viewGposHub() : go('#/work');
@@ -864,6 +866,7 @@ function renderMenu(m) {
   var html = '<div style="margin-top:16px">' + media + '</div>' +
     '<div class="dtitle"><h1 style="flex-basis:100%">' + esc(m.name) + '</h1>' + badges + (m.clips.length ? '<a class="badge orange" style="cursor:pointer;text-decoration:none" onclick="showTab(\'step\');$(\'#tabs\').scrollIntoView({behavior:\'smooth\'})"><i class="ti ti-player-play" style="font-size:15px"></i>' + (LANG === 'my' ? 'ဗီဒီယို ကြည့်ရန်' : 'ดูคลิป') + '</a>' : '') + '</div>' +
     (prices ? '<div class="prices">' + prices + '</div>' : '') +
+    ((m.lines.length || m.steps) ? '<button class="btn primary block" style="margin:14px 0 6px;min-height:52px;font-size:17px" onclick="cookMode()"><i class="ti ti-chef-hat"></i>' + (LANG === 'my' ? 'ချက်ပြုတ်မုဒ် (ကုန်ကြမ်း + ပြုလုပ်နည်း တစ်မျက်နှာတည်း)' : 'โหมดทำอาหาร (วัตถุดิบ + วิธีทำ หน้าเดียว)') + '</button>' : '') +
     '<div class="tabs" id="tabs">' + tabs.map(function (t, i) { return '<button class="' + (i === 0 ? 'on' : '') + '" data-k="' + t.k + '" onclick="showTab(\'' + t.k + '\')"><i class="ti ' + t.i + '"></i>' + t.t + '</button>'; }).join('') + '</div>' +
     '<div class="card pad" style="margin-top:4px">' +
     '<div class="tabpane" data-k="ing">' + ing + '</div><div class="tabpane hidden" data-k="tool">' + tool + '</div>' +
@@ -873,6 +876,53 @@ function renderMenu(m) {
     (LANG === 'my' ? '<div class="tiny" style="margin:10px 0 20px">နောက်ဆုံး ပြင်ဆင်ချိန် ' : '<div class="tiny" style="margin:10px 0 20px">แก้ไขล่าสุด ') + esc(String(m.updatedAt || '')) + (LANG === 'my' ? ' ပြင်သူ ' : ' โดย ') + esc(m.updatedBy || '') + '</div>';
   shell('home', m.name, html, { back: '#/home' });
 }
+ 
+var COOK = { lock: null };
+function cookMode() {
+  var m = S.cur; if (!m) return;
+  var my = LANG === 'my', lastG = null, ing = '';
+  (m.lines || []).forEach(function (l) {
+    var mm = String(l.text || '').match(/^\s*\[([^\]]+)\]\s*([\s\S]*)$/);
+    var gname = mm ? mm[1] : '', nm = mm ? mm[2] : String(l.text || '');
+    if (gname !== lastG) { if (gname) ing += '<div class="ckh">' + esc(gname) + '</div>'; lastG = gname; }
+    var hasQ = l.qty !== '' && l.qty !== null && l.qty !== undefined;
+    ing += '<div class="ckrow" onclick="this.classList.toggle(\'x\')"><span class="ckn">' + esc(nm) + '</span>' + (hasQ ? '<b class="ckq">' + esc(money(l.qty)) + ' ' + esc(l.unit || '') + '</b>' : '') + '</div>';
+  });
+  var n = 0, st = parseSteps(m.steps).map(function (s) {
+    if (s.tip) return '<div class="tip"><i class="ti ti-bulb"></i><div>' + esc(s.tip) + '</div></div>';
+    n++; return '<div class="ckrow" onclick="this.classList.toggle(\'x\')"><span class="ckno">' + n + '</span><span class="ckn">' + esc(s.step) + '</span></div>';
+  }).join('');
+  cookClose(true);
+  var o = document.createElement('div'); o.id = 'cookov';
+  o.innerHTML = '<style>#cookov{position:fixed;inset:0;z-index:1000;background:var(--cream);overflow:auto;-webkit-overflow-scrolling:touch;font-size:19px;line-height:1.5;color:var(--ink)}#cookov .ckt{position:sticky;top:0;z-index:2;background:var(--brand);color:#fff;display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}#cookov .ckt h2{margin:0;flex:1;font-size:20px;color:#fff;font-family:var(--head)}#cookov .ckt button{background:rgba(255,255,255,.22);color:#fff;border:0;border-radius:12px;min-width:52px;min-height:52px;font-size:26px;cursor:pointer}#cookov .ckb{max-width:720px;margin:0 auto;padding:10px 14px 48px}#cookov h3{font-family:var(--head);margin:18px 0 6px;font-size:21px;display:flex;gap:8px;align-items:center}#cookov .ckh{font-weight:700;color:var(--brand);margin:14px 0 2px}#cookov .ckrow{display:flex;gap:12px;align-items:flex-start;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:6px 0;cursor:pointer;-webkit-user-select:none;user-select:none}#cookov .ckn{flex:1}#cookov .ckq{white-space:nowrap;color:var(--brand-dark);font-size:21px}#cookov .ckno{flex:0 0 34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px}#cookov .x{opacity:.45}#cookov .x .ckn,#cookov .x .ckq{text-decoration:line-through}#cookov .x .ckno{background:var(--ok)}#cookov .cknote{font-size:14px;color:var(--ink-3);margin-top:6px}#cookov .tip{margin:8px 0}</style>' +
+    '<div class="ckt"><h2>' + esc(m.name) + '</h2><button aria-label="' + (my ? 'ပိတ်' : 'ปิด') + '" onclick="cookClose()"><i class="ti ti-x"></i></button></div><div class="ckb">' +
+    (m.yieldQty ? '<div class="cknote" style="font-size:16px;color:var(--ink-2)">' + (my ? 'တစ်ကြိမ်ချက်လျှင် ရရှိမှု ' : 'ทำ 1 ครั้งได้ ') + esc(money(m.yieldQty)) + ' ' + esc(m.yieldUnit || '') + '</div>' : '') +
+    '<div class="cknote">' + (my ? 'ပြင်ဆင်ပြီး / ပြီးသွားလျှင် စာကြောင်းကို နှိပ်ပါ · ဤစာမျက်နှာဖွင့်ထားစဉ် မျက်နှာပြင် မပိတ်ပါ' : 'แตะแต่ละบรรทัดเพื่อขีดว่าเตรียมแล้ว / ทำแล้ว · เปิดหน้านี้อยู่ จอจะไม่ดับเอง') + '</div>' +
+    '<h3><i class="ti ti-basket"></i>' + (my ? 'ကုန်ကြမ်း' : 'วัตถุดิบ') + '</h3>' + (ing || '<p class="muted">' + (my ? 'ကုန်ကြမ်း မထည့်ရသေးပါ' : 'ยังไม่ได้ใส่วัตถุดิบ') + '</p>') +
+    (m.note ? '<div class="tip" style="margin-top:14px"><i class="ti ti-info-circle"></i><div style="white-space:pre-wrap">' + esc(m.note) + '</div></div>' : '') +
+    '<h3><i class="ti ti-list-numbers"></i>' + (my ? 'ပြုလုပ်နည်း' : 'วิธีทำ') + '</h3>' + (st || '<p class="muted">' + (my ? 'ပြုလုပ်နည်း မထည့်ရသေးပါ' : 'ยังไม่ได้ใส่วิธีทำ') + '</p>') +
+    '</div>';
+  document.body.appendChild(o);
+  try { history.pushState({ cook: 1 }, ''); } catch (e) { }
+  cookLock();
+}
+function cookLock() {
+  try { if (navigator.wakeLock && $('#cookov') && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (l) { COOK.lock = l; }).catch(function () { }); } catch (e) { }
+}
+function cookClose(silent) {
+  var o = $('#cookov'); if (!o) return;
+  o.remove();
+  try { if (COOK.lock) COOK.lock.release(); } catch (e) { } COOK.lock = null;
+  if (!silent) try { if (history.state && history.state.cook) history.back(); } catch (e) { }
+}
+window.addEventListener('popstate', function () { cookClose(true); });
+window.addEventListener('hashchange', function () { cookClose(true); });
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState !== 'visible') return;
+  if ($('#cookov')) cookLock();
+  
+  if (S.me && location.hash === '#/work' && !uiBusy()) call('workHome', {}, { silent: true, fresh: true, quiet: true, bg: true }).then(function (w) { S.work = w; if (location.hash === '#/work' && !uiBusy()) renderWork(); }).catch(function () { });
+});
 function showTab(k) {
   $$('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.k === k); });
   $$('.tabpane').forEach(function (p) { p.classList.toggle('hidden', p.dataset.k !== k); });
@@ -1224,12 +1274,12 @@ function pgPickClips() {
  
 function viewIngredients() {
   shell('ingredients', (LANG === 'my' ? 'ကုန်ကြမ်း ကုန်လှောင်' : 'คลังวัตถุดิบ'), '<div class="skel" style="height:300px;margin-top:16px"></div>');
-  call('listIngredients', {}, { silent: true }).then(function (x) { S.ings = x; S.ingQ = S.ingQ || ''; S.ingG = S.ingG || ''; renderIngredients(); }).catch(function () { });
+  call('listIngredients', {}, { silent: true }).then(function (x) { S.ings = x; S.ingQ = S.ingQ || ''; S.ingG = S.ingG || ''; if (S.ingOld === undefined) S.ingOld = (S.me.jobs || []).indexOf('purchase') >= 0 && (S.me.jobs || []).indexOf('manager') < 0; renderIngredients(); }).catch(function () { });
 }
 function renderIngredients() {
   var groups = []; S.ings.forEach(function (i) { var g = i.type || i.group || 'อื่น ๆ'; if (groups.indexOf(g) < 0) groups.push(g); });
   var html = (LANG === 'my' ? '<div style="margin-top:16px" class="search"><i class="ti ti-search"></i><input class="input" id="iq" placeholder="ကုန်ကြမ်း ရှာရန်" value="' : '<div style="margin-top:16px" class="search"><i class="ti ti-search"></i><input class="input" id="iq" placeholder="ค้นหาวัตถุดิบ" value="') + esc(S.ingQ) + '"></div>' +
-    '<div class="chips" style="margin-top:10px"><button class="chip ' + (!S.ingG ? 'on' : '') + '" onclick="S.ingG=\'\';renderIngredients()">' + D('ทั้งหมด') + '</button>' + groups.map(function (g) { return '<button class="chip ' + (S.ingG === g ? 'on' : '') + '" onclick="S.ingG=\'' + esc(g) + '\';renderIngredients()">' + esc(D(g)) + '</button>'; }).join('') + '</div>' +
+    '<div class="chips" style="margin-top:10px"><button class="chip ' + (S.ingOld ? 'on' : '') + '" onclick="S.ingOld=!S.ingOld;renderIngredients()"><i class="ti ti-clock"></i> ' + (LANG === 'my' ? 'ဈေးဟောင်း အရင်' : 'ราคาเก่าสุดก่อน') + '</button><button class="chip ' + (!S.ingG ? 'on' : '') + '" onclick="S.ingG=\'\';renderIngredients()">' + D('ทั้งหมด') + '</button>' + groups.map(function (g) { return '<button class="chip ' + (S.ingG === g ? 'on' : '') + '" onclick="S.ingG=\'' + esc(g) + '\';renderIngredients()">' + esc(D(g)) + '</button>'; }).join('') + '</div>' +
     (LANG === 'my' ? '<p class="tiny" style="margin:0 0 8px">ဈေးအသစ် ရိုက်ပြီး နှိပ်ပါ "သိမ်းရန်" ဈေးဟောင်းကို မှတ်တမ်းထဲ အလိုအလျောက် သိမ်းပေးမည်</p>' : '<p class="tiny" style="margin:0 0 8px">พิมพ์ราคาใหม่แล้วกด "บันทึก" ระบบจะเก็บราคาเดิมไว้ในประวัติให้อัตโนมัติ</p>') +
     '<div class="card" id="ilist"></div>' + (S.can.editIng ? (LANG === 'my' ? '<div class="actions"><button class="btn orange" onclick="editIng()"><i class="ti ti-plus"></i>ကုန်ကြမ်း ထည့်ရန်</button></div>' : '<div class="actions"><button class="btn orange" onclick="editIng()"><i class="ti ti-plus"></i>เพิ่มวัตถุดิบ</button></div>') : '');
   shell('ingredients', (LANG === 'my' ? 'ကုန်ကြမ်း ကုန်လှောင်' : 'คลังวัตถุดิบ'), html);
@@ -1239,6 +1289,8 @@ function renderIngredients() {
 function drawIngList() {
   var q = norm(S.ingQ);
   var rows = S.ings.filter(function (i) { return (!S.ingG || (i.type || i.group || 'อื่น ๆ') === S.ingG) && (!q || norm(i.name + i.brand + i.store).indexOf(q) >= 0); });
+  
+  if (S.ingOld) rows = rows.slice().sort(function (a, b) { return String(a.updatedAt || '') < String(b.updatedAt || '') ? -1 : String(a.updatedAt || '') > String(b.updatedAt || '') ? 1 : 0; });
   $('#ilist').innerHTML = rows.length ? rows.map(function (i) {
     return '<div class="ingrow"><span class="thumb">' + (i.thumb ? '<img class="thumb" src="' + esc(i.thumb) + '" alt="" onerror="this.remove()">' : '<i class="ti ti-basket"></i>') + '</span>' +
       '<div style="min-width:0"><div style="font-weight:500">' + esc(i.name) + '</div><div class="tiny">' + esc([i.brand, i.store].filter(String).join(' · ')) +
@@ -1304,6 +1356,8 @@ function editIng(id) {
     f('yieldPct', (LANG === 'my' ? 'ပြင်ဆင်ပြီး အမှန်သုံးနိုင်သည့် % (ဥပမာ ပုစွန်အခွံခွာပြီး 60)' : '% ที่ใช้ได้จริงหลังตัดแต่ง (เช่น กุ้งแกะเปลือกเหลือ 60)'), '100', 1) +
     (LANG === 'my' ? '<div class="err" id="g_err"></div><button class="btn primary block" id="g_save"><i class="ti ti-device-floppy"></i>သိမ်းရန်</button>' : '<div class="err" id="g_err"></div><button class="btn primary block" id="g_save"><i class="ti ti-device-floppy"></i>บันทึก</button>');
   modal(id ? (LANG === 'my' ? 'ကုန်ကြမ်း ပြင်ရန်' : 'แก้ไขวัตถุดิบ') : (LANG === 'my' ? 'ကုန်ကြမ်း ထည့်ရန်' : 'เพิ่มวัตถุดิบ'), body);
+  
+  (function () { var el = $('#g_store'); if (!el) return; var st = ['Makro', 'ตลาดสด']; (S.ings || []).forEach(function (i) { if (i.store && st.indexOf(i.store) < 0) st.push(i.store); }); var dl = document.createElement('datalist'); dl.id = 'g_storedl'; dl.innerHTML = st.map(function (s) { return '<option value="' + esc(s) + '">'; }).join(''); el.parentNode.appendChild(dl); el.setAttribute('list', 'g_storedl'); el.setAttribute('autocomplete', 'off'); })();
   $('#g_save').onclick = function () {
     var p = { id: id || '' };
     ['name', 'group', 'type', 'brand', 'store', 'price', 'buyQty', 'buyUnit', 'baseUnit', 'baseQty', 'yieldPct'].forEach(function (k) { p[k] = $('#g_' + k).value.trim(); });
@@ -2147,17 +2201,19 @@ function taskForm() {
 
  
  
-var NOTIF_LINK = { leave: '#/leave', tasks: '#/tasks', roster: '#/roster', attendance: '#/attendance', checklist: '#/work', closephotos: '#/closephotos', '#/attendance': '#/attendance', '#/admin': '#/settings', '#/team': '#/team' };
+var NOTIF_LINK = { leave: '#/leave', tasks: '#/tasks', roster: '#/roster', attendance: '#/attendance', checklist: '#/work', closephotos: '#/closephotos', '#/attendance': '#/attendance', '#/admin': '#/settings', '#/team': '#/team', '#/shoplist': '#/shoplist' };
 function viewNotifs() {
   shell('team', (LANG === 'my' ? 'အသိပေးချက်' : 'แจ้งเตือน'), '<div class="skel" style="height:300px;margin-top:16px"></div>', { back: '#/team' });
   call('notifs', {}, { silent: true }).then(function (list) {
     S.notifList = list;
     var html = (LANG === 'my' ? '<div class="row" style="margin:16px 0 10px"><h2 class="grow">အသိပေးချက်</h2>' : '<div class="row" style="margin:16px 0 10px"><h2 class="grow">แจ้งเตือน</h2>') + (list.some(function (n) { return !n.read; }) ? (LANG === 'my' ? '<button class="btn small" onclick="readAll()"><i class="ti ti-checks"></i>အားလုံး ဖတ်ပြီး</button>' : '<button class="btn small" onclick="readAll()"><i class="ti ti-checks"></i>อ่านทั้งหมด</button>') : '') + '</div>' +
-      '<div class="card list">' + (list.length ? list.map(function (n) {
-        return '<div class="item notif' + (n.read ? '' : ' unread') + '" onclick="openNotif(\'' + n.id + '\',\'' + esc(n.link) + '\')"><i class="ti ti-bell" style="color:var(--brand)"></i><div class="grow"><b>' + esc(n.title) + '</b><div class="small" style="white-space:pre-wrap">' + esc(n.body) + '</div><div class="tiny">' + esc(n.createdAt) + '</div></div></div>';
-      }).join('') : (LANG === 'my' ? '<div class="pad muted">အသိပေးချက် မရှိသေး</div>' : '<div class="pad muted">ยังไม่มีแจ้งเตือน</div>')) + '</div>' + lineHint();
+      (function () { var u = list.filter(function (n) { return n.urgent && !n.read; }); return u.length ? '<div class="sec-title" style="margin:0 0 6px"><i class="ti ti-alert-triangle" style="color:var(--bad)"></i><h2 style="color:var(--bad)">' + (LANG === 'my' ? 'အရေးကြီး' : 'เรื่องด่วน') + ' (' + u.length + ')</h2></div><div class="card list" style="border:2px solid var(--bad);margin-bottom:14px">' + u.map(notifRow).join('') + '</div>' : ''; })() +
+      '<div class="card list">' + (list.filter(function (n) { return !(n.urgent && !n.read); }).length ? list.filter(function (n) { return !(n.urgent && !n.read); }).map(notifRow).join('') : (LANG === 'my' ? '<div class="pad muted">အသိပေးချက် မရှိသေး</div>' : '<div class="pad muted">ยังไม่มีแจ้งเตือน</div>')) + '</div>' + lineHint();
     shell('team', (LANG === 'my' ? 'အသိပေးချက်' : 'แจ้งเตือน'), html, { back: '#/team' });
   }).catch(function () { });
+}
+function notifRow(n) {
+        return '<div class="item notif' + (n.read ? '' : ' unread') + '" onclick="openNotif(\'' + n.id + '\',\'' + esc(n.link) + '\')"><i class="ti ' + (n.urgent ? 'ti-alert-triangle' : 'ti-bell') + '" style="color:' + (n.urgent ? 'var(--bad)' : 'var(--brand)') + '"></i><div class="grow"><b>' + esc(n.title) + '</b><div class="small" style="white-space:pre-wrap">' + esc(n.body) + '</div><div class="tiny">' + esc(n.createdAt) + '</div></div></div>';
 }
 function lineHint() {
   if (!S.team || !S.team.line || S.team.linked) return '';
@@ -2277,6 +2333,139 @@ function viewWork() {
   if (fresh) return;
   call('workHome', {}, { silent: true }).then(function (w) { S.work = w; if (location.hash === '#/work' || location.hash === '' || location.hash === '#') renderWork(); }).catch(function () { });
 }
+
+function tl(th, my) { return LANG === 'my' ? my : th; }
+function mgrCard(w) {
+  var m = w.mgr, row = function (href, icon, color, html) { return '<div class="item" style="cursor:pointer;padding:8px 0" onclick="go(\'' + href + '\')"><i class="ti ' + icon + '" style="font-size:22px;color:' + color + '"></i><div class="grow small">' + html + '</div><i class="ti ti-chevron-right muted"></i></div>'; };
+  var names = function (a) { return a.map(function (x) { return esc(x); }).join(', '); };
+  var left = function (o) { return Object.keys(o).map(function (k) { return esc(D(CL_ROLE_TH[k] || k)) + ' ' + o[k]; }).join(' · '); };
+  var h = '';
+  if (m.warns.length) h += row('#/checklist/open', 'ti-alert-triangle', 'var(--bad)', '<b style="color:var(--bad)">' + tl('ค่าผิดปกติ ', 'ပုံမှန်မဟုတ်သော တန်ဖိုး ') + m.warns.length + tl(' ข้อ', ' ချက်') + '</b><br>' + m.warns.map(function (x) { return esc(x.text) + ' <b>' + esc(x.value) + ' ' + esc(x.unit) + '</b>' + (x.min !== '' || x.max !== '' ? ' <span class="tiny">(' + tl('ควร ', 'သင့် ') + esc(x.min) + '–' + esc(x.max) + ')</span>' : '') + (x.by ? ' <span class="tiny">· ' + esc(x.by) + '</span>' : ''); }).join('<br>'));
+  h += row('#/team', 'ti-users', m.missing.length ? 'var(--bad)' : 'var(--ok)', '<b>' + tl('มาแล้ว ', 'ရောက်ပြီ ') + m.here + '/' + m.total + tl(' คน', ' ယောက်') + '</b>' + (m.late.length ? '<br>' + tl('สาย: ', 'နောက်ကျ: ') + names(m.late) : '') + (m.missing.length ? '<br><span style="color:var(--bad)">' + tl('ยังไม่มา: ', 'မရောက်သေး: ') + names(m.missing) + '</span>' : '') + (m.off.length ? '<br><span class="tiny">' + tl('หยุด/ลา: ', 'နားရက်/ခွင့်: ') + names(m.off) + '</span>' : ''));
+  ['open', 'close'].forEach(function (l) {
+    var x = m.lists[l]; if (!x.total) return;
+    var late = w.now > x.by && x.done < x.total;
+    h += row('#/checklist/' + l, l === 'open' ? 'ti-sunrise' : 'ti-sunset-2', x.done >= x.total ? 'var(--ok)' : late ? 'var(--bad)' : 'var(--orange)', '<b>' + tl('เช็คลิสต์', 'စစ်ဆေးစာရင်း') + (l === 'open' ? tl('เช้า ', ' မနက် ') : tl('เย็น ', ' ညနေ ')) + x.done + '/' + x.total + '</b>' + (x.done < x.total ? '<br>' + tl('ค้าง: ', 'ကျန်: ') + left(x.left) + (late ? ' · <span style="color:var(--bad)">' + tl('เลยเวลา ', 'အချိန်ကျော် ') + esc(x.by) + '</span>' : '') : ''));
+  });
+  h += row('#/sales', 'ti-report-money', m.sales === null ? 'var(--orange)' : 'var(--ok)', '<b>' + tl('ยอดขาย: ', 'အရောင်း: ') + (m.sales === null ? tl('ยังไม่บันทึก', 'မသိမ်းရသေး') : money(m.sales) + tl(' บาท', ' ဘတ်')) + '</b> · ' + tl('นับสต็อก ', 'စတော့ ') + m.stockCounted + '/' + m.stockTotal + ' · ' + tl('รูปปิดร้าน ', 'ဆိုင်ပိတ်ပုံ ') + m.closePhotos);
+  var more = [];
+  if (m.shopOpen) more.push('<a href="javascript:void(0)" onclick="go(\'#/shoplist\')">' + tl('ของใกล้หมด ', 'ကုန်ခါနီး ') + m.shopOpen + '</a>');
+  if (m.leaves) more.push('<a href="javascript:void(0)" onclick="go(\'#/leave\')">' + tl('ใบลารออนุมัติ ', 'ခွင့် စောင့်ဆဲ ') + m.leaves + '</a>');
+  if (m.review) more.push('<a href="javascript:void(0)" onclick="go(\'#/tasks\')">' + tl('งานรอตรวจ ', 'စစ်ရန် အလုပ် ') + m.review + '</a>');
+  if (m.overdue) more.push('<a href="javascript:void(0)" onclick="go(\'#/tasks\')" style="color:var(--bad)">' + tl('งานเลยกำหนด ', 'သတ်မှတ်ရက်ကျော် အလုပ် ') + m.overdue + '</a>');
+  if (more.length) h += '<div class="small" style="padding:8px 0 0">' + more.join(' · ') + '</div>';
+  return '<div class="card pad section"><div class="sec-title"><i class="ti ti-building-store"></i><h2>' + tl('วันนี้ในร้าน', 'ယနေ့ ဆိုင်ထဲ') + '</h2></div><div class="list">' + h + '</div></div>';
+}
+
+
+function ingNameMap() { var o = {}; (S.ings || []).forEach(function (i) { o[i.name] = i; }); return o; }
+function ingDatalist(id) { return '<datalist id="' + id + '">' + (S.ings || []).map(function (i) { return '<option value="' + esc(i.name) + '">'; }).join('') + '</datalist>'; }
+function viewShopList() {
+  shell('work', tl('ของใกล้หมด', 'ကုန်ခါနီး ပစ္စည်း'), '<div class="skel" style="height:300px;margin-top:16px"></div>', { back: '#/work' });
+  Promise.all([call('shopList', {}, { silent: true }), S.ings ? Promise.resolve(S.ings) : call('listIngredients', {}, { silent: true })]).then(function (a) { S.shop = a[0]; S.ings = a[1]; renderShopList(); }).catch(function () { });
+}
+function renderShopList() {
+  var r = S.shop, g = {}, order = [];
+  r.items.forEach(function (i) { var k = i.store || tl('ไม่ระบุร้าน', 'ဆိုင် မသတ်မှတ်'); if (!g[k]) { g[k] = []; order.push(k); } g[k].push(i); });
+  var line = function (i, done) {
+    var btns = '';
+    if (!done && r.canBuy) btns = '<button class="btn small primary" onclick="shopSet(\'' + i.id + '\',\'bought\')"><i class="ti ti-check"></i>' + tl('ซื้อแล้ว', 'ဝယ်ပြီး') + '</button><button class="iconbtn" aria-label="' + tl('ยกเลิก', 'ပယ်ဖျက်') + '" onclick="shopSet(\'' + i.id + '\',\'cancel\')"><i class="ti ti-x"></i></button>';
+    else if (!done && i.byUser === S.me.username) btns = '<button class="iconbtn" aria-label="' + tl('ยกเลิก', 'ပယ်ဖျက်') + '" onclick="shopSet(\'' + i.id + '\',\'cancel\')"><i class="ti ti-x"></i></button>';
+    else if (done && r.canBuy) btns = '<button class="btn small" onclick="shopSet(\'' + i.id + '\',\'open\')">' + tl('ยังไม่ได้ซื้อ', 'မဝယ်ရသေး') + '</button>';
+    return '<div class="item" style="cursor:default">' + (i.thumb ? '<img src="' + esc(i.thumb) + '" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover">' : '<i class="ti ti-package" style="font-size:28px;color:var(--muted)"></i>') +
+      '<div class="grow"><b' + (done ? ' style="text-decoration:line-through;opacity:.6"' : '') + '>' + esc(i.itemName) + '</b>' + (i.qty ? ' · ' + esc(i.qty) : '') +
+      '<div class="tiny">' + (done ? (i.status === 'bought' ? tl('ซื้อแล้ว · ', 'ဝယ်ပြီး · ') : tl('ยกเลิก · ', 'ပယ်ဖျက် · ')) + esc(i.doneBy) + ' ' + esc(i.doneAt) : tl('แจ้งโดย ', 'ပြောသူ ') + esc(i.by) + ' ' + esc(i.at)) + (i.note ? ' · ' + esc(i.note) : '') + (!done && r.canBuy && i.pack ? ' · ' + tl('ซื้อครั้งละ ', 'တစ်ခါဝယ် ') + esc(i.pack) + (i.price ? ' ' + money(i.price) + tl(' บาท', ' ဘတ်') : '') : '') + '</div></div>' + btns + '</div>';
+  };
+  var html = '<div class="card pad section" style="margin-top:16px"><div class="sec-title"><i class="ti ti-bell-plus" style="color:#C0392B"></i><h2>' + tl('แจ้งของที่ใกล้หมด', 'ကုန်ခါနီး ပစ္စည်း ပြောရန်') + '</h2></div>' +
+    '<label class="field"><span>' + tl('ของอะไร (พิมพ์ค้นหาจากคลังวัตถุดิบ หรือพิมพ์ชื่อเองได้)', 'ဘာပစ္စည်းလဲ (ရှာ သို့မဟုတ် အမည် ရိုက်ပါ)') + '</span><input class="input" id="sh_name" list="sh_dl" autocomplete="off"></label>' + ingDatalist('sh_dl') +
+    '<div class="row" style="gap:10px;flex-wrap:wrap"><label class="field grow"><span>' + tl('ต้องการเท่าไหร่ (ไม่บังคับ)', 'ဘယ်လောက် လိုလဲ (မဖြစ်မနေမဟုတ်)') + '</span><input class="input" id="sh_qty" placeholder="' + tl('เช่น 2 ถุง', 'ဥပမာ အိတ် 2') + '"></label><label class="field grow"><span>' + tl('หมายเหตุ (ไม่บังคับ)', 'မှတ်ချက် (မဖြစ်မနေမဟုတ်)') + '</span><input class="input" id="sh_note" placeholder="' + tl('เช่น เหลือครึ่งถุง', 'ဥပမာ တစ်ဝက်ကျန်') + '"></label></div>' +
+    '<button class="btn primary block big" onclick="shopAdd()"><i class="ti ti-send"></i>' + tl('แจ้งฝ่ายจัดซื้อ', 'ဝယ်ယူရေးကို ပြောရန်') + '</button></div>' +
+    '<div class="row" style="margin:8px 0"><h2 class="grow">' + tl('รอซื้อ', 'ဝယ်ရန်') + ' (' + r.items.length + ')</h2>' + (r.canBuy ? '<button class="btn small" onclick="go(\'#/buy\')"><i class="ti ti-receipt-2"></i>' + tl('บันทึกซื้อของ + ราคา', 'ဝယ်ယူမှု + ဈေး မှတ်ရန်') + '</button>' : '') + '</div>' +
+    (r.items.length ? order.map(function (k) { return '<div class="card section"><div class="pad" style="padding-bottom:0"><div class="sec-title"><i class="ti ti-building-store"></i><h2>' + esc(k) + '</h2></div></div><div class="list">' + g[k].map(function (i) { return line(i, false); }).join('') + '</div></div>'; }).join('') : '<div class="card pad muted">' + tl('ไม่มีของที่ต้องซื้อ 🎉', 'ဝယ်ရန် မရှိ 🎉') + '</div>') +
+    (r.done.length ? '<h2 style="margin:16px 0 8px">' + tl('ล่าสุด 3 วัน', 'နောက်ဆုံး 3 ရက်') + '</h2><div class="card list">' + r.done.map(function (i) { return line(i, true); }).join('') + '</div>' : '');
+  shell('work', tl('ของใกล้หมด', 'ကုန်ခါနီး ပစ္စည်း'), html, { back: '#/work' });
+}
+function shopAdd() {
+  var name = $('#sh_name').value.trim(), ing = ingNameMap()[name];
+  if (!name) { toast(tl('พิมพ์ชื่อของก่อน', 'အမည် ရိုက်ပါ'), true); return; }
+  call('shopAdd', { ingId: ing ? ing.id : '', itemName: name, qty: $('#sh_qty').value, note: $('#sh_note').value }).then(function (r) { S.shop = r; toast(tl('แจ้งแล้ว ✓', 'ပြောပြီး ✓')); renderShopList(); }).catch(function () { });
+}
+function shopSet(id, st) {
+  call('shopSet', { id: id, status: st }).then(function (r) { S.shop = r; renderShopList(); }).catch(function () { });
+}
+
+
+function viewBuy(month) {
+  shell('work', tl('ซื้อของวันนี้', 'ယနေ့ ဝယ်ယူမှု'), '<div class="skel" style="height:300px;margin-top:16px"></div>', { back: '#/work' });
+  S.buyMonth = month || S.buyMonth || todayStr().slice(0, 7);
+  Promise.all([S.ings && S.ings[0] && S.ings[0].price !== undefined ? Promise.resolve(S.ings) : call('listIngredients', {}, { silent: true }), call('shopList', {}, { silent: true }), call('buyList', { month: S.buyMonth }, { silent: true })]).then(function (a) {
+    S.ings = a[0]; S.shop = a[1]; S.buyHist = a[2];
+    if (!S.buy) {
+      var map = {}; S.ings.forEach(function (i) { map[i.id] = i; });
+      S.buy = { store: '', receipt: '', lines: S.shop.items.map(function (i) { return { name: i.itemName, packs: '1', total: '', upd: true }; }) };
+      if (!S.buy.lines.length) S.buy.lines.push({ name: '', packs: '1', total: '', upd: true });
+    }
+    renderBuy();
+  }).catch(function () { });
+}
+function buyRead() {
+  if (!$('#by_store')) return;
+  S.buy.store = $('#by_store').value;
+  $$('.byl').forEach(function (el, k) { var b = S.buy.lines[k]; if (!b) return; b.name = el.querySelector('.by_n').value; b.packs = el.querySelector('.by_p').value; b.total = el.querySelector('.by_t').value; var u = el.querySelector('.by_u'); b.upd = u ? u.checked : true; });
+}
+function buyLineInfo(b) {
+  var i = ingNameMap()[String(b.name || '').trim()];
+  if (!i) return b.name ? tl('ไม่มีในคลังวัตถุดิบ — จดไว้ดูอย่างเดียว ไม่อัปเดตราคา', 'ကုန်ကြမ်းစာရင်းထဲ မရှိ — မှတ်ထားရုံသာ') : '';
+  var np = b.total !== '' && num(b.packs) > 0 ? Math.round(num(b.total) / num(b.packs) * 100) / 100 : null;
+  return tl('ซื้อครั้งละ ', 'တစ်ခါဝယ် ') + esc(i.buyQty) + ' ' + esc(i.buyUnit) + (i.store ? ' · ' + esc(i.store) : '') + ' · ' + tl('ราคาเดิม ', 'ဈေးဟောင်း ') + (i.price ? money(i.price) : '–') + (np !== null ? ' → <b style="color:' + (np > num(i.price) ? 'var(--bad)' : 'var(--ok)') + '">' + money(np) + '</b>' : '') + (i.updatedAt ? ' <span class="tiny">(' + tl('อัปเดต ', 'ပြင် ') + esc(String(i.updatedAt).slice(0, 10)) + ')</span>' : '');
+}
+function renderBuy() {
+  var b = S.buy, hist = S.buyHist;
+  var lines = b.lines.map(function (l, k) {
+    var i = ingNameMap()[String(l.name || '').trim()];
+    return '<div class="card pad byl" style="margin-bottom:8px"><div class="row" style="gap:6px"><input class="input grow by_n" list="by_dl" autocomplete="off" placeholder="' + tl('ซื้ออะไร (ค้นหาวัตถุดิบ)', 'ဘာဝယ်လဲ (ရှာရန်)') + '" value="' + esc(l.name) + '" data-k="' + k + '"><button class="iconbtn" aria-label="' + tl('ลบ', 'ဖျက်') + '" onclick="buyRead();S.buy.lines.splice(' + k + ',1);if(!S.buy.lines.length)S.buy.lines.push({name:\'\',packs:\'1\',total:\'\',upd:true});renderBuy()"><i class="ti ti-trash" style="color:var(--bad)"></i></button></div>' +
+      '<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><label class="field" style="margin:0;width:120px"><span>' + tl('จำนวน', 'အရေအတွက်') + (i && i.buyQty ? ' (× ' + esc(i.buyQty) + ' ' + esc(i.buyUnit) + ')' : '') + '</span><input class="input by_p" inputmode="decimal" value="' + esc(l.packs) + '" data-k="' + k + '"></label>' +
+      '<label class="field grow" style="margin:0"><span>' + tl('จ่ายทั้งหมด (บาท)', 'စုစုပေါင်း ပေးငွေ (ဘတ်)') + '</span><input class="input by_t" inputmode="decimal" value="' + esc(l.total) + '" data-k="' + k + '"></label></div>' +
+      '<div class="tiny by_i" style="margin-top:6px">' + buyLineInfo(l) + '</div>' +
+      (i ? '<label class="small" style="display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" class="by_u" ' + (l.upd ? 'checked' : '') + '>' + tl('อัปเดตราคาในแอปตามนี้', 'အက်ပ်ထဲ ဈေး ပြင်ရန်') + '</label>' : '') + '</div>';
+  }).join('');
+  var total = b.lines.reduce(function (s, l) { return s + num(l.total); }, 0);
+  var html = '<div class="tip" style="margin-top:16px"><i class="ti ti-info-circle"></i><div class="small">' + tl('ใช้จดราคาที่ซื้อจริง เพื่อให้ต้นทุนเมนูถูกต้อง · ไม่นับเป็นค่าใช้จ่ายของร้าน (ไม่ซ้ำกับบัญชี)', 'တကယ်ဝယ်ဈေးကို မှတ်ရန် · ဆိုင်အသုံးစရိတ်အဖြစ် မတွက်ပါ') + '</div></div>' +
+    '<div class="card pad section"><label class="field"><span>' + tl('ซื้อจากร้าน', 'ဝယ်သည့်ဆိုင်') + '</span><input class="input" id="by_store" list="by_sl" autocomplete="off" value="' + esc(b.store) + '" placeholder="' + tl('เลือกหรือพิมพ์ชื่อร้าน', 'ဆိုင် ရွေး/ရိုက်') + '"></label><datalist id="by_sl">' + ((S.shop && S.shop.stores) || []).map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist>' + ingDatalist('by_dl') + '</div>' +
+    lines + '<button class="btn small" onclick="buyRead();S.buy.lines.push({name:\'\',packs:\'1\',total:\'\',upd:true});renderBuy()"><i class="ti ti-plus"></i>' + tl('เพิ่มรายการ', 'စာရင်း ထည့်') + '</button>' +
+    '<div class="card pad section" style="margin-top:12px"><div class="row"><b class="grow">' + tl('รวม', 'စုစုပေါင်း') + '</b><b id="by_sum" style="font-size:22px;font-family:var(--head)">' + money(total) + '</b><span style="margin-left:4px">' + tl('บาท', 'ဘတ်') + '</span></div>' +
+    '<label class="btn block" style="margin:10px 0"><i class="ti ti-camera"></i>' + (b.receipt ? tl('ถ่ายใบเสร็จใหม่ ✓', 'ပြေစာ ပြန်ရိုက် ✓') : tl('ถ่ายรูปใบเสร็จ (ไม่บังคับ)', 'ပြေစာ ဓာတ်ပုံ (မဖြစ်မနေမဟုတ်)')) + '<input type="file" accept="image/*" capture="environment" id="by_rc" style="display:none" onchange="buyReceipt()"></label>' +
+    (b.receipt ? '<img src="' + b.receipt + '" alt="" style="max-width:100%;max-height:200px;border-radius:8px;display:block;margin-bottom:10px">' : '') +
+    '<button class="btn primary block big" onclick="buySave()"><i class="ti ti-device-floppy"></i>' + tl('บันทึกการซื้อ', 'ဝယ်ယူမှု သိမ်းရန်') + '</button></div>' +
+    '<h2 style="margin:18px 0 8px">' + tl('ประวัติการซื้อ', 'ဝယ်ယူမှု မှတ်တမ်း') + '</h2>' + monthPicker(S.buyMonth, 'viewBuy') +
+    (hist.batches.length ? '<div class="card list">' + hist.batches.map(function (x) { return '<div class="item" style="cursor:' + (x.receipt ? 'pointer' : 'default') + '" ' + (x.receipt ? 'onclick="showPhoto(\'' + esc(x.receipt) + '\')"' : '') + '><i class="ti ' + (x.receipt ? 'ti-receipt' : 'ti-shopping-bag') + '" style="font-size:24px;color:var(--brand)"></i><div class="grow"><b>' + esc(D(x.date)) + (x.store ? ' · ' + esc(x.store) : '') + '</b><div class="tiny">' + x.lines.map(function (l) { return esc(l.itemName) + ' ' + money(l.total); }).join(' · ') + ' · ' + esc(x.by) + '</div></div><b>' + money(x.total) + '</b></div>'; }).join('') + '</div><div class="small" style="margin-top:6px">' + tl('รวมทั้งเดือน ', 'တစ်လလုံး ') + money(hist.total) + tl(' บาท (ไว้ดูราคา ไม่ใช่บัญชี)', ' ဘတ်') + '</div>' : '<div class="card pad muted">' + tl('เดือนนี้ยังไม่มีการบันทึกซื้อ', 'ဒီလ မှတ်တမ်း မရှိသေး') + '</div>');
+  shell('work', tl('ซื้อของวันนี้', 'ယနေ့ ဝယ်ယူမှု'), html, { back: '#/work' });
+  $$('.by_n,.by_p,.by_t').forEach(function (inp) { inp.oninput = function () { buyRead(); var c = inp.closest('.byl'); var k = $$('.byl').indexOf(c); if (k >= 0) c.querySelector('.by_i').innerHTML = buyLineInfo(S.buy.lines[k]); $('#by_sum').textContent = money(S.buy.lines.reduce(function (s, l) { return s + num(l.total); }, 0)); }; });
+  $$('.by_n').forEach(function (inp) { inp.onchange = function () { buyRead(); renderBuy(); }; });
+}
+function buyReceipt() {
+  var f = $('#by_rc').files[0]; if (!f) return;
+  buyRead();
+  resizeImage(f, 1280, 0.75).then(function (d) { S.buy.receipt = d; renderBuy(); }).catch(function () { toast(tl('อ่านรูปไม่ได้', 'ပုံ မဖတ်နိုင်'), true); });
+}
+function buySave() {
+  buyRead();
+  var map = ingNameMap(), bad = '';
+  var lines = S.buy.lines.filter(function (l) { return String(l.name).trim() || String(l.total).trim(); }).map(function (l) {
+    var i = map[String(l.name).trim()], t = String(l.total).replace(/,/g, '').trim(), p = String(l.packs).replace(/,/g, '').trim();
+    if (!String(l.name).trim()) bad = tl('มีบรรทัดที่ยังไม่ได้ใส่ชื่อของ', 'အမည် မထည့်ရသေးသော စာရင်း ရှိသည်');
+    else if (!(Number(t) > 0)) bad = tl('ใส่ราคาที่จ่ายของ ', 'ပေးငွေ ထည့်ပါ ') + l.name;
+    return { ingId: i ? i.id : '', itemName: l.name, packs: p || '1', total: t, updatePrice: !!l.upd };
+  });
+  if (bad) { toast(bad, true); return; }
+  if (!lines.length) { toast(tl('ยังไม่ได้ใส่รายการที่ซื้อ', 'စာရင်း မထည့်ရသေး'), true); return; }
+  call('buySave', { store: S.buy.store, lines: lines, receipt: S.buy.receipt || '' }).then(function (r) {
+    S.buy = null; S.ings = null;
+    toast(tl('บันทึกแล้ว ', 'သိမ်းပြီး ') + r.saved + tl(' รายการ ✓', ' ခု ✓'));
+    if (r.priced.length) modal(tl('ราคาที่อัปเดต', 'ပြင်ထားသော ဈေး'), '<div class="list">' + r.priced.map(function (x) { return '<div class="item" style="cursor:default"><div class="grow">' + esc(x.name) + '</div><span>' + money(x.oldPrice) + ' → <b style="color:' + (x.newPrice > x.oldPrice ? 'var(--bad)' : 'var(--ok)') + '">' + money(x.newPrice) + '</b></span></div>'; }).join('') + '</div><p class="tiny">' + tl('ต้นทุนเมนูที่ใช้ของเหล่านี้คำนวณใหม่ให้แล้ว', 'ဒီပစ္စည်းသုံးသော မီနူးကုန်ကျစရိတ် ပြန်တွက်ပြီး') + '</p>');
+    viewBuy();
+  }).catch(function () { });
+}
 function renderWork() {
   var w = S.work;
   var jobs = (S.me.jobs || []);
@@ -2299,6 +2488,8 @@ function renderWork() {
   };
   var t = '';
   
+  if ((S.me.jobs || []).indexOf('kitchen') >= 0) t += tile('#/home', 'ti-book-2', (LANG === 'my' ? 'ချက်နည်း' : 'สูตร'), (LANG === 'my' ? 'ချက်နည်း ရှာ · ချက်ပြုတ်မုဒ်' : 'ค้นหาสูตร · โหมดทำอาหาร'), 'var(--orange)');
+  
   var J = jobs, full = !!(S.can.admin || !J.length || J.indexOf('manager') >= 0), has = function (j) { return J.indexOf(j) >= 0; };
   if (w.sales !== undefined && (full || has('cashier'))) {
     t += tile('#/sales', 'ti-report-money', (LANG === 'my' ? 'ယနေ့ အရောင်းအနှစ်ချုပ်' : 'สรุปยอดขายวันนี้'), w.sales ? money(w.sales.total) + (LANG === 'my' ? ' ဘတ် ✓' : ' บาท ✓') : (LANG === 'my' ? 'မသိမ်းရသေး' : 'ยังไม่บันทึก'), w.sales ? 'var(--ok)' : 'var(--orange)');
@@ -2310,9 +2501,13 @@ function renderWork() {
   if (S.can.task) t += tile('#/clmonth/open', 'ti-table', (LANG === 'my' ? 'လစဉ် စစ်ဆေးစာရင်း ဇယား' : 'ตารางเช็คลิสต์รายเดือน'), (LANG === 'my' ? 'စက္ကူစစ်ဆေးလွှာပုံစံ' : 'แบบใบตรวจเช็คกระดาษ'), 'var(--green)');
   if (S.can.sales && full) t += tile('#/salesmonth', 'ti-calendar-stats', (LANG === 'my' ? 'လစဉ် အရောင်း' : 'ยอดขายรายเดือน'), (LANG === 'my' ? 'တစ်လလုံး အနှစ်ချုပ်ဇယား' : 'ตารางสรุปทั้งเดือน'), 'var(--green)');
   if (S.can.cost || has('purchase') || (full && S.can.stockIn)) t += tile('#/gpos', 'ti-device-desktop-analytics', 'GPOS', w.gposTodo ? (LANG === 'my' ? 'GPOS မရိုက်ရသေး ' : 'ยังไม่คีย์ GPOS ') + w.gposTodo : (LANG === 'my' ? 'စာရင်းညှိ · ရိုက်ရန် · စတော့' : 'กระทบยอด · คีย์ · สต็อก'), '#2F64A3', w.gposTodo);
-  var cp = (LANG === 'my' ? '<div class="card pad section"><div class="row"><i class="ti ti-camera-check" style="font-size:30px;color:var(--green)"></i><div class="grow"><b>ဆိုင်ပိတ်ချိန် သပ်ရပ်မှု ဓာတ်ပုံ</b><div class="tiny">' : '<div class="card pad section"><div class="row"><i class="ti ti-camera-check" style="font-size:30px;color:var(--green)"></i><div class="grow"><b>รูปความเรียบร้อยตอนปิดร้าน</b><div class="tiny">') + (w.closePhotos ? (LANG === 'my' ? 'ယနေ့ ပို့ပြီး ' : 'วันนี้ส่งแล้ว ') + w.closePhotos + (LANG === 'my' ? ' ပုံ' : ' รูป') : (LANG === 'my' ? 'အိမ်မပြန်မီ ဘား၊ မီးဖိုချောင်နှင့် ဆိုင်ရှေ့ကို ဓာတ်ပုံရိုက်ပါ' : 'ถ่ายรูปบาร์ ครัว และหน้าร้านก่อนกลับบ้าน')) + '</div></div>' +
+  
+  t += tile('#/shoplist', 'ti-shopping-cart', (LANG === 'my' ? 'ကုန်ခါနီး ပစ္စည်း' : 'ของใกล้หมด'), w.shopOpen ? (LANG === 'my' ? 'ဝယ်ရန် ' + w.shopOpen + ' ခု' : 'รอซื้อ ' + w.shopOpen + ' รายการ') : (LANG === 'my' ? 'ကုန်ခါနီးလျှင် ဒီမှာ ပြောပါ' : 'ของจะหมด แจ้งตรงนี้'), '#C0392B', w.canBuy ? w.shopOpen : 0);
+  if (w.canBuy) t += tile('#/buy', 'ti-receipt-2', (LANG === 'my' ? 'ယနေ့ ဝယ်ယူမှု' : 'ซื้อของวันนี้'), (LANG === 'my' ? 'ဈေးနှုန်း + ပြေစာ မှတ်ရန်' : 'จดราคา + รูปใบเสร็จ'), 'var(--green)');
+  if (has('purchase') && S.can.prices) t += tile('#/ingredients', 'ti-basket', (LANG === 'my' ? 'ကုန်ကြမ်း ဈေးနှုန်း' : 'ราคาวัตถุดิบ'), (LANG === 'my' ? 'ဈေးဟောင်း အရင်ပြ' : 'ดู / แก้ราคา'), '#7A5AA8');
+  var cp = (LANG === 'my' ? '<div class="card pad section"><div class="row"><i class="ti ti-camera-check" style="font-size:30px;color:var(--green)"></i><div class="grow"><b>ဆိုင်ပိတ်ချိန် သပ်ရပ်မှု ဓာတ်ပုံ</b><div class="tiny">' : '<div class="card pad section"><div class="row"><i class="ti ti-camera-check" style="font-size:30px;color:var(--green)"></i><div class="grow"><b>รูปความเรียบร้อยตอนปิดร้าน</b><div class="tiny">') + (w.closePhotos ? (LANG === 'my' ? 'ယနေ့ ပို့ပြီး ' : 'วันนี้ส่งแล้ว ') + w.closePhotos + (LANG === 'my' ? ' ပုံ' : ' รูป') : (cpHint(false) || (LANG === 'my' ? 'အိမ်မပြန်မီ ဘား၊ မီးဖိုချောင်နှင့် ဆိုင်ရှေ့ကို ဓာတ်ပုံရိုက်ပါ' : 'ถ่ายรูปบาร์ ครัว และหน้าร้านก่อนกลับบ้าน'))) + '</div></div>' +
     '<button class="btn ' + (w.closePhotos ? '' : 'primary') + '" onclick="go(\'#/closephotos\')"><i class="ti ti-camera"></i>' + (w.closePhotos ? (LANG === 'my' ? 'ကြည့် / ထည့်' : 'ดู / เพิ่ม') : (LANG === 'my' ? 'ဓာတ်ပုံရိုက်' : 'ถ่ายรูป')) + '</button></div></div>';
-  shell('work', (LANG === 'my' ? 'ယနေ့အလုပ်' : 'งานวันนี้'), head + clCard('open', 'ti-sunrise', 'var(--orange)') + clCard('close', 'ti-sunset-2', '#7A5AA8') + cp + '<div class="tiles">' + t + '</div>', { right: typeof bellBtn === 'function' ? bellBtn() : '' });
+  shell('work', (LANG === 'my' ? 'ယနေ့အလုပ်' : 'งานวันนี้'), head + (w.mgr ? mgrCard(w) : '') + clCard('open', 'ti-sunrise', 'var(--orange)') + clCard('close', 'ti-sunset-2', '#7A5AA8') + cp + '<div class="tiles">' + t + '</div>', { right: typeof bellBtn === 'function' ? bellBtn() : '' });
 }
 
  
@@ -2340,7 +2535,7 @@ function renderChecklist() {
         '<div class="row" style="gap:6px;margin-top:6px">' + (neg ? '<button type="button" class="btn small" style="min-width:46px;font-size:20px;font-weight:700" onclick="clNeg(\'' + it.id + '\')" aria-label="+/−">±</button>' : '') + '<input class="input" style="max-width:120px;min-height:42px" inputmode="decimal" id="clv_' + it.id + '" value="' + esc(cur !== '' ? cur : (allNeg ? '-' : '')) + (LANG === 'my' ? '" placeholder="တိုင်းတာရသည့်တန်ဖိုး"><span class="small">' : '" placeholder="ค่าที่วัดได้"><span class="small">') + esc(it.unit || '') + '</span><button class="btn small primary" onclick="tickClNum(\'' + it.id + '\')">' + (it.done ? (LANG === 'my' ? 'ပြင်' : 'แก้') : (LANG === 'my' ? 'သိမ်းရန်' : 'บันทึก')) + '</button></div>' +
         (it.done ? '<div class="q" style="' + (it.warn ? 'color:var(--bad)' : '') + '">' + (it.warn ? (LANG === 'my' ? 'တန်ဖိုး ပုံမှန်မဟုတ် — အကြီးအကဲကို အသိပေးပြီး · ' : 'ค่าผิดปกติ — แจ้งหัวหน้าแล้ว · ') : '') + esc(it.by) + ' · ' + esc(it.time) + (LANG === 'my' ? ' နာရီ</div>' : ' น.</div>') : '') + '</div></li>';
     }
-    return '<li class="' + (it.done ? 'done' : '') + '" onclick="tickCl(\'' + it.id + '\',' + (it.done ? 'false' : 'true') + ')"><span class="check"><i class="ti ti-check"></i></span><div class="tx">' + esc(it.text) + (it.done ? '<div class="q">' + esc(it.by) + ' · ' + esc(it.time) + (LANG === 'my' ? ' နာရီ</div>' : ' น.</div>') : '') + '</div></li>';
+    return '<li class="' + (it.done ? 'done' : '') + '"' + (it._pend ? ' style="opacity:.6"' : '') + ' onclick="tickCl(\'' + it.id + '\',' + (it.done ? 'false' : 'true') + ')"><span class="check"><i class="ti ti-check"></i></span><div class="tx">' + esc(it.text) + (it.done ? '<div class="q">' + esc(it.by) + ' · ' + esc(it.time) + (LANG === 'my' ? ' နာရီ</div>' : ' น.</div>') : '') + '</div></li>';
   };
   var html = S.clTabs + (LANG === 'my' ? '<div class="card pad section"><div class="row"><div class="grow"><h2>စစ်ဆေးစာရင်း' : '<div class="card pad section"><div class="row"><div class="grow"><h2>เช็คลิสต์') + esc(D(r.title)) + '</h2><div class="tiny">' + esc(D(r.th)) + (LANG === 'my' ? ' · ပြီးရမည့်အချိန် ' : ' · ทำให้เสร็จก่อน ') + esc(r.by) + (LANG === 'my' ? ' နာရီ</div></div><b style="font-size:22px;font-family:var(--head);color:' : ' น.</div></div><b style="font-size:22px;font-family:var(--head);color:') + (pct === 100 ? 'var(--ok)' : 'var(--brand)') + '">' + done + '/' + r.items.length + '</b></div>' +
     '<div class="bar"><div style="width:' + pct + '%;background:' + (pct === 100 ? 'var(--ok)' : 'var(--orange)') + '"></div></div></div>' +
@@ -2355,8 +2550,52 @@ function renderChecklist() {
     }).join('') + '</div></div>' : '');
   shell('work', (LANG === 'my' ? 'စစ်ဆေးစာရင်း' : 'เช็คลิสต์'), html, { back: '#/work' });
 }
+ 
+var CL_PEND = {};
 function tickCl(id, on) {
-  call('tickChecklist', { list: S.cl.list, itemId: id, on: on }, { silent: true }).then(function (r) { r.history = S.cl.history; S.cl = r; renderChecklist(); }).catch(function () { });
+  if (CL_PEND[id] || !S.cl) return;
+  var it = (S.cl.items || []).filter(function (x) { return x.id === id; })[0]; if (!it) return;
+  if (!on) {
+    confirmBox((LANG === 'my' ? 'အမှန်ခြစ် ဖြုတ်မလား? · ' : 'เอาติ๊กออก? · ') + it.text, (LANG === 'my' ? 'ဖြုတ်မည်' : 'เอาออก'), true).then(function (ok) { if (ok) tickCl0(id, false); });
+    return;
+  }
+  tickCl0(id, true);
+}
+function clApplyPend(r) {
+  var d = new Date(), hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  (r.items || []).forEach(function (x) {
+    var p = CL_PEND[x.id]; if (!p) return;
+    x.done = p.on; x._pend = true;
+    if (p.on) { x.by = x.by || (S.me && S.me.name) || ''; x.time = x.time || hm; } else { x.by = ''; x.time = ''; }
+  });
+}
+function clOnScreen() { return /^#\/checklist/.test(location.hash); }
+function tickCl0(id, on) {
+  var list = S.cl.list;
+  CL_PEND[id] = { on: on };
+  clApplyPend(S.cl); renderChecklist();
+  call('tickChecklist', { list: list, itemId: id, on: on }, { silent: true }).then(function (r) {
+    delete CL_PEND[id];
+    clSyncWork(r);
+    if (!S.cl || S.cl.list !== list) return;
+    r.history = S.cl.history; clApplyPend(r); S.cl = r;
+    var a = document.activeElement;
+    if (clOnScreen() && !(a && a.tagName === 'INPUT')) renderChecklist();
+  }).catch(function () {
+    delete CL_PEND[id];
+    if (!S.cl || S.cl.list !== list) return;
+    call('checklist', { list: list }, { silent: true, fresh: true, quiet: true, bg: true }).then(function (r) {
+      if (!S.cl || S.cl.list !== list) return;
+      clApplyPend(r); S.cl = r; clSyncWork(r); if (clOnScreen()) renderChecklist();
+    }).catch(function () { });
+  });
+}
+ 
+function clSyncWork(r) {
+  if (!r || !r.items || !S.work || !S.work.lists || !S.work.lists[r.list]) return;
+  var x = S.work.lists[r.list];
+  x.done = r.items.filter(function (i) { return i.done; }).length; x.total = r.items.length;
+  x.warn = r.items.filter(function (i) { return i.warn; }).length;
 }
  
 function clNeg(id) {
@@ -2369,7 +2608,7 @@ function tickClNum(id) {
   var v = $('#clv_' + id).value.trim().replace(',', '.');
   if (v === '' || isNaN(Number(v))) { toast((LANG === 'my' ? 'တိုင်းတာရသည့်တန်ဖိုးကို ဂဏန်းဖြင့်ထည့်ပါ' : 'ใส่ค่าที่วัดได้เป็นตัวเลข'), true); return; }
   call('tickChecklist', { list: S.cl.list, itemId: id, on: true, value: v }, { silent: true }).then(function (r) {
-    r.history = S.cl.history; S.cl = r; renderChecklist();
+    r.history = S.cl.history; S.cl = r; renderChecklist(); clSyncWork(r);
     var it = r.items.filter(function (x) { return x.id === id; })[0];
     toast(it && it.warn ? (LANG === 'my' ? 'သိမ်းပြီး — တန်ဖိုး ပုံမှန်မဟုတ်၍ အကြီးအကဲကို အသိပေးပြီး' : 'บันทึกแล้ว — ค่าผิดปกติ แจ้งหัวหน้าแล้ว') : (LANG === 'my' ? 'သိမ်းပြီးပါပြီ' : 'บันทึกแล้ว'), it && it.warn);
   }).catch(function () { });
@@ -2437,7 +2676,25 @@ function clmGo(m) { viewClMonth(S.clmList, m); }
  
 function viewStock(date) {
   shell('work', (LANG === 'my' ? 'ဆိုင်ရှေ့ စတော့ရေတွက်ရန်' : 'นับสต็อกหน้าร้าน'), '<div class="skel" style="height:300px;margin-top:16px"></div>', { back: '#/work' });
-  call('stockCount', { date: date || '' }, { silent: true }).then(function (r) { S.sc = r; S.scQ = ''; S.scDirty = {}; renderStock(); }).catch(function () { });
+  call('stockCount', { date: date || '' }, { silent: true }).then(function (r) {
+    S.sc = r; S.scQ = ''; S.scDirty = {};
+    
+    var dr = {}; try { dr = JSON.parse(store(scDraftKey()) || '{}') || {}; } catch (e) { dr = {}; }
+    var ids = {}; r.items.forEach(function (i) { ids[i.id] = 1; });
+    Object.keys(dr).forEach(function (k) { if (ids[k] && String(dr[k]) !== String(r.data[k] === undefined ? '' : r.data[k])) S.scDirty[k] = String(dr[k]); });
+    renderStock();
+    var nd = Object.keys(S.scDirty).length;
+    if (nd) toast((LANG === 'my' ? 'မသိမ်းရသေးသော ဂဏန်း ' + nd + ' ခု ပြန်ယူထားသည် — သိမ်းရန် နှိပ်ပါ' : 'กู้ตัวเลขที่ยังไม่ได้บันทึก ' + nd + ' รายการ — อย่าลืมกดบันทึก'));
+  }).catch(function () { });
+}
+function scDraftKey() { return 'scDraft_' + (S.sc && S.sc.date || ''); }
+function scDraftSave() { var n = Object.keys(S.scDirty || {}).length; store(scDraftKey(), n ? JSON.stringify(S.scDirty) : null); var b = $('#scSave'); if (b) b.innerHTML = '<i class="ti ti-device-floppy"></i>' + (LANG === 'my' ? 'ရေတွက်မှု သိမ်းရန်' : 'บันทึกยอดนับ') + (n ? ' (' + n + ')' : ''); }
+function scSame(id) {
+  var r = S.sc, v = r.prev[id] !== undefined ? r.prev[id] : r.balance[id];
+  if (v === undefined) return;
+  S.scDirty[id] = String(v);
+  var inp = document.querySelector('.scin[data-id="' + id + '"]'); if (inp) inp.value = v;
+  scDraftSave();
 }
 function stockTabs(on) {
   return '<div class="seg" style="margin-top:16px;grid-template-columns:repeat(' + (S.can.stockIn ? 3 : 2) + ',1fr)"><button class="' + (on === 'count' ? 'on' : '') + (LANG === 'my' ? '" onclick="go(\'#/stock\')">ယနေ့ရေတွက်</button><button class="' : '" onclick="go(\'#/stock\')">นับวันนี้</button><button class="') + (on === 'month' ? 'on' : '') + (LANG === 'my' ? '" onclick="go(\'#/stockmonth\')">လစဉ်ဇယား</button>' : '" onclick="go(\'#/stockmonth\')">ตารางเดือน</button>') +
@@ -2465,17 +2722,19 @@ function drawStockList() {
       if (r.prev[i.id] !== undefined) hint.push((LANG === 'my' ? 'ယခင်အကြိမ် ' : 'ครั้งก่อน ') + r.prev[i.id]);
       if (r.balance[i.id] !== undefined) hint.push((LANG === 'my' ? 'စနစ်ထဲ လက်ကျန် ' : 'คงเหลือในระบบ ') + r.balance[i.id]);
       return '<div class="item" style="cursor:default"><div class="grow"><div>' + esc(i.name) + '</div>' + (hint.length ? '<div class="tiny">' + hint.join(' · ') + '</div>' : '') + '</div>' +
+        (r.canEdit && (r.prev[i.id] !== undefined || r.balance[i.id] !== undefined) ? '<button class="btn small" style="min-height:44px;margin-right:6px;white-space:nowrap" title="' + (LANG === 'my' ? 'ယခင်အတိုင်း' : 'เท่าเดิม') + '" onclick="scSame(\'' + i.id + '\')">= ' + esc(r.prev[i.id] !== undefined ? r.prev[i.id] : r.balance[i.id]) + '</button>' : '') +
         '<input class="input scin" style="width:92px;min-height:44px;text-align:center" inputmode="decimal" data-id="' + i.id + '" value="' + esc(v) + '" ' + (r.canEdit ? '' : 'disabled') + ' placeholder="–"></div>';
     }).join('') + '</div></div>';
   }).join('') || (LANG === 'my' ? '<div class="pad muted">ကုန်ပစ္စည်း မတွေ့ပါ</div>' : '<div class="pad muted">ไม่พบสินค้า</div>');
-  $$('.scin').forEach(function (inp) { inp.oninput = function () { S.scDirty[inp.dataset.id] = inp.value.trim(); }; });
+  $$('.scin').forEach(function (inp) { inp.oninput = function () { S.scDirty[inp.dataset.id] = inp.value.trim(); scDraftSave(); }; });
+  scDraftSave();
 }
 function saveStock() {
   var data = {}, bad = false;
   Object.keys(S.scDirty).forEach(function (k) { var v = S.scDirty[k].replace(',', '.'); if (v !== '' && (isNaN(Number(v)) || Number(v) < 0)) bad = true; data[k] = v; });
   if (bad) { toast((LANG === 'my' ? 'အရေအတွက်သည် 0 နှင့်အထက် ဂဏန်းဖြစ်ရမည်' : 'จำนวนต้องเป็นตัวเลข 0 ขึ้นไป'), true); return; }
   if (!Object.keys(data).length) { toast((LANG === 'my' ? 'ဂဏန်း မပြင်ရသေးပါ' : 'ยังไม่ได้แก้ตัวเลข')); return; }
-  call('saveStockCount', { date: S.sc.date, data: data }).then(function (r) { S.sc = r; S.scDirty = {}; toast((LANG === 'my' ? 'ရေတွက်မှု သိမ်းပြီး ✓' : 'บันทึกยอดนับแล้ว ✓')); renderStock(); }).catch(function () { });
+  call('saveStockCount', { date: S.sc.date, data: data }).then(function (r) { store(scDraftKey(), null); S.sc = r; S.scDirty = {}; toast((LANG === 'my' ? 'ရေတွက်မှု သိမ်းပြီး ✓' : 'บันทึกยอดนับแล้ว ✓')); renderStock(); }).catch(function () { });
 }
 function viewStockMonth(month) {
   month = month || S.smMonth || todayStr().slice(0, 7); S.smMonth = month;
@@ -2748,14 +3007,23 @@ function viewClosePhotos(date) {
   shell('work', (LANG === 'my' ? 'ဆိုင်ပိတ် ဓာတ်ပုံ' : 'รูปปิดร้าน'), '<div class="skel" style="height:300px;margin-top:16px"></div>', { back: '#/work' });
   call('closePhotos', { date: date || '' }, { silent: true }).then(function (r) { S.cph = r; renderClosePhotos(); }).catch(function () { });
 }
+
+function cpHint(long) {
+  var J = (S.me && S.me.jobs) || [], has = function (j) { return J.indexOf(j) >= 0; };
+  var maidOnly = has('maid') && !has('cashier') && !has('kitchen') && !has('manager');
+  var kitOnly = has('kitchen') && !has('cashier') && !has('manager');
+  if (maidOnly) return long ? (LANG === 'my' ? 'အိမ်မပြန်မီ သန့်ရှင်းရေးလုပ်ထားသော နေရာများကို ဓာတ်ပုံရိုက်ပါ ဥပမာ အိမ်သာ၊ ကြမ်းပြင်၊ အမှိုက်ပုံး၊ ဧည့်သည်စားပွဲ။ တစ်ပုံချင်း အများအပြား ရိုက်နိုင်သည်' : 'ก่อนกลับบ้าน ถ่ายรูปจุดที่ทำความสะอาดแล้ว เช่น ห้องน้ำ พื้น ถังขยะ โต๊ะลูกค้า ถ่ายทีละรูปได้หลายรูป') : (LANG === 'my' ? 'အိမ်သာ နှင့် သန့်ရှင်းရေးလုပ်ထားသော နေရာများကို ဓာတ်ပုံရိုက်ပါ' : 'ถ่ายรูปห้องน้ำและจุดที่ทำความสะอาดก่อนกลับบ้าน');
+  if (kitOnly) return long ? (LANG === 'my' ? 'အိမ်မပြန်မီ မီးဖိုချောင်ကို ဓာတ်ပုံရိုက်ပါ ဥပမာ မီးဖို၊ ဘေစင်၊ စားပွဲ၊ ကြမ်းပြင်၊ ရေခဲသေတ္တာ။ တစ်ပုံချင်း အများအပြား ရိုက်နိုင်သည်' : 'ก่อนกลับบ้าน ถ่ายรูปครัวให้เห็นความเรียบร้อย เช่น เตา ซิงก์ โต๊ะ พื้น ตู้เย็น ถ่ายทีละรูปได้หลายรูป') : (LANG === 'my' ? 'အိမ်မပြန်မီ မီးဖိုချောင်ကို ဓာတ်ပုံရိုက်ပါ' : 'ถ่ายรูปครัวก่อนกลับบ้าน');
+  return long ? (LANG === 'my' ? 'အိမ်မပြန်မီ သပ်ရပ်မှုကို ဓာတ်ပုံရိုက်ပါ ဥပမာ ဘား၊ ကော်ဖီစက်၊ ဘေစင်၊ မီးဖိုချောင်၊ ကြမ်းပြင်၊ ရေခဲသေတ္တာ နှင့် သော့ခတ်ထားသော တံခါး။ တစ်ပုံချင်း အများအပြား ရိုက်နိုင်သည်' : 'ก่อนกลับบ้าน ถ่ายรูปให้เห็นความเรียบร้อย เช่น บาร์ เครื่องชงกาแฟ ซิงก์ ครัว พื้น ตู้เย็น และประตูที่ล็อกแล้ว ถ่ายทีละรูปได้หลายรูป') : null;
+}
 function renderClosePhotos() {
   var r = S.cph, mine = r.photos.filter(function (p) { return p.byUser === S.me.username; }).length;
   var html = '<div class="card pad section" style="margin-top:16px"><div class="row" style="gap:8px;flex-wrap:wrap"><div class="grow"><b>' + esc(D(r.th)) + '</b><div class="tiny">' + r.photos.length + (LANG === 'my' ? ' ပုံ</div></div>' : ' รูป</div></div>') +
     (r.canPast ? '<input class="input" type="date" style="max-width:180px;min-height:42px" value="' + r.date + '" max="' + todayStr() + '" onchange="viewClosePhotos(this.value)">' : '') + '</div>' +
-    (r.isToday ? (LANG === 'my' ? '<div class="tip" style="margin-top:10px"><i class="ti ti-bulb"></i><div class="small">အိမ်မပြန်မီ သပ်ရပ်မှုကို ဓာတ်ပုံရိုက်ပါ ဥပမာ ဘား၊ ကော်ဖီစက်၊ ဘေစင်၊ မီးဖိုချောင်၊ ကြမ်းပြင်၊ ရေခဲသေတ္တာ နှင့် သော့ခတ်ထားသော တံခါး။ တစ်ပုံချင်း အများအပြား ရိုက်နိုင်သည်</div></div>' : '<div class="tip" style="margin-top:10px"><i class="ti ti-bulb"></i><div class="small">ก่อนกลับบ้าน ถ่ายรูปให้เห็นความเรียบร้อย เช่น บาร์ เครื่องชงกาแฟ ซิงก์ ครัว พื้น ตู้เย็น และประตูที่ล็อกแล้ว ถ่ายทีละรูปได้หลายรูป</div></div>') +
+    (r.isToday ? '<div class="tip" style="margin-top:10px"><i class="ti ti-bulb"></i><div class="small">' + cpHint(true) + '</div></div>' +
       (LANG === 'my' ? '<label class="field" style="margin:10px 0"><span>မှတ်ချက် (မဖြစ်မနေမဟုတ်)</span><input class="input" id="cp_note" placeholder="ဥပမာ ဘား / မီးဖိုချောင် / ဆိုင်ရှေ့တံခါး"></label>' : '<label class="field" style="margin:10px 0"><span>หมายเหตุ (ไม่บังคับ)</span><input class="input" id="cp_note" placeholder="เช่น บาร์ / ครัว / ประตูหน้าร้าน"></label>') +
       (LANG === 'my' ? '<label class="btn primary block big" style="margin:6px 0"><i class="ti ti-camera"></i>ဓာတ်ပုံရိုက်<input type="file" accept="image/*" capture="environment" id="cp_in" style="display:none" onchange="addClosePhoto()"></label>' : '<label class="btn primary block big" style="margin:6px 0"><i class="ti ti-camera"></i>ถ่ายรูป<input type="file" accept="image/*" capture="environment" id="cp_in" style="display:none" onchange="addClosePhoto()"></label>') +
-      (mine ? (LANG === 'my' ? '<button class="btn block" style="margin-top:6px" onclick="closeDone()"><i class="ti ti-send"></i>ပြီးပြီ၊ အကြီးအကဲကို အသိပေးရန် (' : '<button class="btn block" style="margin-top:6px" onclick="closeDone()"><i class="ti ti-send"></i>เสร็จแล้ว แจ้งหัวหน้า (') + mine + (LANG === 'my' ? ' ပုံ)</button>' : ' รูป)</button>') : '') : '') + '</div>' +
+      (mine ? (LANG === 'my' ? '<button class="btn block" style="margin-top:6px" onclick="closeDone()"><i class="ti ti-send"></i>ပြီးပြီ၊ ဓာတ်ပုံ ပို့ရန် (' : '<button class="btn block" style="margin-top:6px" onclick="closeDone()"><i class="ti ti-send"></i>เสร็จแล้ว ส่งรูป (') + mine + (LANG === 'my' ? ' ပုံ)</button>' : ' รูป)</button>') : '') : '') + '</div>' +
     '<div class="cpgrid">' + r.photos.map(function (p) {
       return '<div class="cpitem"><div class="cpimg" id="cpi_' + p.id + '" onclick="showPhoto(\'' + esc(p.photo) + '\')"><div class="skel" style="height:100%"></div></div><div class="tiny">' + esc(p.by) + ' · ' + esc(p.time) + (LANG === 'my' ? ' နာရီ' : ' น.') + (p.note ? '<br>' + esc(p.note) : '') + '</div>' +
         ((p.byUser === S.me.username && r.isToday) || S.can.task ? (LANG === 'my' ? '<button class="iconbtn" style="position:absolute;top:4px;right:4px;background:#fff" aria-label="ဖျက်" onclick="delClosePhoto(\'' : '<button class="iconbtn" style="position:absolute;top:4px;right:4px;background:#fff" aria-label="ลบ" onclick="delClosePhoto(\'') + p.id + '\')"><i class="ti ti-trash" style="color:var(--bad)"></i></button>' : '') + '</div>';
@@ -2776,7 +3044,7 @@ function addClosePhoto() {
     return call('addClosePhoto', { photo: d, note: note });
   }).then(function (r) { S.cph = r; toast((LANG === 'my' ? 'ဓာတ်ပုံ ပို့ပြီး ✓ ထပ်ရိုက်နိုင်သည်' : 'ส่งรูปแล้ว ✓ ถ่ายเพิ่มได้')); renderClosePhotos(); }).catch(function (e) { if (e && e.message) toast(e.message, true); });
 }
-function closeDone() { call('closeDone', {}).then(function () { toast((LANG === 'my' ? 'အကြီးအကဲကို အသိပေးပြီး၊ ကျေးဇူးတင်ပါသည်' : 'แจ้งหัวหน้าแล้ว ขอบคุณค่ะ')); go('#/work'); }).catch(function () { }); }
+function closeDone() { call('closeDone', {}).then(function () { toast((LANG === 'my' ? 'ဓာတ်ပုံ ပို့ပြီး၊ ကျေးဇူးတင်ပါသည်' : 'ส่งรูปแล้ว ขอบคุณค่ะ')); go('#/work'); }).catch(function () { }); }
 function delClosePhoto(id) {
   confirmBox((LANG === 'my' ? 'ဤဓာတ်ပုံကို ဖျက်မလား?' : 'ลบรูปนี้?'), (LANG === 'my' ? 'ဖျက်' : 'ลบ'), true).then(function (ok) { if (!ok) return; call('delClosePhoto', { id: id }).then(function (r) { S.cph = r; renderClosePhotos(); }).catch(function () { }); });
 }
