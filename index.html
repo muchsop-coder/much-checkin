@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
-<script>window.MUCH_API="https://script.google.com/macros/s/AKfycbxm7E3cd74m2vPfRfgv21yOJHj4bFNCx6yhYqUn3fgDASt8yFFnxJV11W15QvhqgnH4/exec";window.MUCH_BUILD="v32";</script>
+<script>window.MUCH_API="https://script.google.com/macros/s/AKfycbxm7E3cd74m2vPfRfgv21yOJHj4bFNCx6yhYqUn3fgDASt8yFFnxJV11W15QvhqgnH4/exec";window.MUCH_BUILD="v33";</script>
 
 
 <meta charset="utf-8">
@@ -197,6 +197,12 @@ textarea.input{min-height:120px;resize:vertical;line-height:1.6}
 .ilist .c{font-size:14px;color:var(--ink-2);white-space:nowrap;text-align:right}
 .ingh{font-size:16px;margin:14px 0 6px;color:var(--brand-dark)}
 .ingh:first-child{margin-top:2px}
+.gno{display:inline-flex;width:22px;height:22px;border-radius:50%;background:var(--brand);color:#fff;font-size:13px;align-items:center;justify-content:center;margin-right:8px;vertical-align:1px}
+table.ingt tfoot td{font-weight:700;background:var(--brand-50);border-top:2px solid var(--line);border-bottom:0;cursor:default}
+.jump{display:flex;gap:8px;overflow-x:auto;padding:6px 0 4px;scrollbar-width:none}
+.jump .chip{display:inline-flex;align-items:center;gap:6px}
+.sheetsec{margin-top:12px;scroll-margin-top:76px}
+.sheeth{display:flex;align-items:center;gap:8px;font-size:18px;margin:0 0 10px;color:var(--brand-dark);font-family:var(--head)}
 table.ingt{border-collapse:collapse;width:100%;font-size:15px}
 table.ingt th{background:var(--brand-50);font-weight:500;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 table.ingt td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -815,14 +821,14 @@ function renderMenu(m) {
       if (!(gname in ingGi)) { ingGi[gname] = ingG.length; ingG.push({ g: gname, rows: [] }); }
       ingG[ingGi[gname]].rows.push({ l: l, i: i, nm: nm });
     });
-    ing = ingG.map(function (G) {
-      return (G.g ? '<h3 class="ingh">' + esc(G.g) + '</h3>' : '') + '<div class="tablewrap"><table class="ingt"><thead><tr><th>' + (LANG === 'my' ? 'ကုန်ကြမ်း' : 'วัตถุดิบ') + '</th><th class="n">' + (LANG === 'my' ? 'ပမာဏ' : 'ปริมาณ') + '</th><th>' + (LANG === 'my' ? 'ယူနစ်' : 'หน่วย') + '</th>' + (A.cost ? '<th class="n">' + (LANG === 'my' ? 'ကုန်ကျစရိတ်' : 'ต้นทุน') + '</th>' : '') + '</tr></thead><tbody>' +
+    ing = ingG.map(function (G, gi) {
+      return (G.g ? '<h3 class="ingh">' + (ingG.length > 1 ? '<span class="gno">' + (gi + 1) + '</span>' : '') + esc(G.g) + '</h3>' : '') + '<div class="tablewrap"><table class="ingt"><thead><tr><th>' + (LANG === 'my' ? 'ကုန်ကြမ်း' : 'วัตถุดิบ') + '</th><th class="n">' + (LANG === 'my' ? 'ပမာဏ' : 'ปริมาณ') + '</th><th>' + (LANG === 'my' ? 'ယူနစ်' : 'หน่วย') + '</th>' + (A.cost ? '<th class="n">' + (LANG === 'my' ? 'ကုန်ကျစရိတ်' : 'ต้นทุน') + '</th>' : '') + '</tr></thead><tbody>' +
         G.rows.map(function (r) {
           var l = r.l, hasQ = l.qty !== '' && l.qty !== null && l.qty !== undefined;
           var link = l.refType === 'prep' && l.refId ? ' <a onclick="event.stopPropagation();go(\'#/menu/' + esc(l.refId) + '\')" class="badge orange" style="text-decoration:none;cursor:pointer">' + (LANG === 'my' ? 'ချက်နည်း ကြည့်ရန် ' : 'ดูสูตร ') + esc(l.refName || '') + '</a>' : '';
           return '<tr onclick="ingPhoto(' + r.i + ')"><td><span class="nm">' + esc(r.nm) + '</span> <i class="ti ti-photo pi"></i>' + link + '</td><td class="n">' + (hasQ ? esc(money(l.qty)) : '') + '</td><td>' + (hasQ ? esc(l.unit || '') : '') + '</td>' +
             (A.cost ? '<td class="n">' + (l.cost ? money(l.cost, 2) + ' ฿' : '') + (l.linked ? '<div><span class="badge green" style="font-size:11px">' + (LANG === 'my' ? 'ကုန်လှောင်' : 'คลัง') + '</span></div>' : '') + '</td>' : '') + '</tr>';
-        }).join('') + '</tbody></table></div>';
+        }).join('') + '</tbody>' + ingTotal_(G.rows, A.cost) + '</table></div>';
     }).join('') + (LANG === 'my' ? '<div class="tiny">ပုံကြည့်ရန် ကုန်ကြမ်းကို နှိပ်ပါ</div>' : '<div class="tiny">แตะที่วัตถุดิบเพื่อดูรูป</div>');
   }
 
@@ -864,14 +870,10 @@ function renderMenu(m) {
   if (A.status) acts += '<button class="btn danger" onclick="delMenu(\'' + m.id + (LANG === 'my' ? '\')"><i class="ti ti-trash"></i>ဖျက်</button>' : '\')"><i class="ti ti-trash"></i>ลบ</button>');
 
   var html = '<div style="margin-top:16px">' + media + '</div>' +
-    '<div class="dtitle"><h1 style="flex-basis:100%">' + esc(m.name) + '</h1>' + badges + (m.clips.length ? '<a class="badge orange" style="cursor:pointer;text-decoration:none" onclick="showTab(\'step\');$(\'#tabs\').scrollIntoView({behavior:\'smooth\'})"><i class="ti ti-player-play" style="font-size:15px"></i>' + (LANG === 'my' ? 'ဗီဒီယို ကြည့်ရန်' : 'ดูคลิป') + '</a>' : '') + '</div>' +
+    '<div class="dtitle"><h1 style="flex-basis:100%">' + esc(m.name) + '</h1>' + badges + (m.clips.length ? '<a class="badge orange" style="cursor:pointer;text-decoration:none" onclick="showTab(\'step\')"><i class="ti ti-player-play" style="font-size:15px"></i>' + (LANG === 'my' ? 'ဗီဒီယို ကြည့်ရန်' : 'ดูคลิป') + '</a>' : '') + '</div>' +
     (prices ? '<div class="prices">' + prices + '</div>' : '') +
     ((m.lines.length || m.steps) ? '<button class="btn primary block" style="margin:14px 0 6px;min-height:52px;font-size:17px" onclick="cookMode()"><i class="ti ti-chef-hat"></i>' + (LANG === 'my' ? 'ချက်ပြုတ်မုဒ် (ကုန်ကြမ်း + ပြုလုပ်နည်း တစ်မျက်နှာတည်း)' : 'โหมดทำอาหาร (วัตถุดิบ + วิธีทำ หน้าเดียว)') + '</button>' : '') +
-    '<div class="tabs" id="tabs">' + tabs.map(function (t, i) { return '<button class="' + (i === 0 ? 'on' : '') + '" data-k="' + t.k + '" onclick="showTab(\'' + t.k + '\')"><i class="ti ' + t.i + '"></i>' + t.t + '</button>'; }).join('') + '</div>' +
-    '<div class="card pad" style="margin-top:4px">' +
-    '<div class="tabpane" data-k="ing">' + ing + '</div><div class="tabpane hidden" data-k="tool">' + tool + '</div>' +
-    '<div class="tabpane hidden" data-k="step">' + (m.clips.length ? '<div class="stepclips"><div class="sch"><i class="ti ti-movie"></i> ' + (LANG === 'my' ? 'သင်ကြားမှု ဗီဒီယို' : 'คลิปสอน') + ' (' + m.clips.length + ')</div>' + clipCards(m.clips) + '</div>' : '') + step + '</div>' + '<div class="tabpane hidden" data-k="plate">' + plate + '</div>' +
-    (A.cost ? '<div class="tabpane hidden" data-k="cost">' + cost + '</div>' : '') + '</div>' +
+    renderSheet_(tabs, { ing: ing, tool: m.equipment ? tool : '', step: (m.clips.length ? '<div class="stepclips"><div class="sch"><i class="ti ti-movie"></i> ' + (LANG === 'my' ? 'သင်ကြားမှု ဗီဒီယို' : 'คลิปสอน') + ' (' + m.clips.length + ')</div>' + clipCards(m.clips) + '</div>' : '') + step, plate: (m.plating || m.plateImages.length) ? plate : '', cost: cost }) +
     (acts ? '<div class="actions">' + acts + '</div>' : '') +
     (LANG === 'my' ? '<div class="tiny" style="margin:10px 0 20px">နောက်ဆုံး ပြင်ဆင်ချိန် ' : '<div class="tiny" style="margin:10px 0 20px">แก้ไขล่าสุด ') + esc(String(m.updatedAt || '')) + (LANG === 'my' ? ' ပြင်သူ ' : ' โดย ') + esc(m.updatedBy || '') + '</div>';
   shell('home', m.name, html, { back: '#/home' });
@@ -923,7 +925,30 @@ document.addEventListener('visibilitychange', function () {
   
   if (S.me && location.hash === '#/work' && !uiBusy()) call('workHome', {}, { silent: true, fresh: true, quiet: true, bg: true }).then(function (w) { S.work = w; if (location.hash === '#/work' && !uiBusy()) renderWork(); }).catch(function () { });
 });
+ 
+function renderSheet_(tabs, body) {
+  var secs = tabs.filter(function (t) { return body[t.k]; });
+  return '<div class="jump" id="tabs">' + secs.map(function (t) { return '<button class="chip" data-k="' + t.k + '" onclick="showTab(\'' + t.k + '\')"><i class="ti ' + t.i + '"></i>' + t.t + '</button>'; }).join('') + '</div>' +
+    secs.map(function (t) { return '<section class="card pad sheetsec" id="sec-' + t.k + '"><h2 class="sheeth"><i class="ti ' + t.i + '"></i>' + t.t + '</h2>' + body[t.k] + '</section>'; }).join('');
+}
+function ingTotal_(rows, showCost) {
+  var t = {}, n = 0, c = 0, hasC = false;
+  rows.forEach(function (r) {
+    var l = r.l, q = Number(l.qty), u = String(l.unit || '').trim().toLowerCase();
+    var k = /^(g|gm|gr|กรัม|ก\.?)$/.test(u) ? 'g' : /^(kg|กก\.?|กิโลกรัม)$/.test(u) ? 'kg' : /^(ml|มล\.?|มิลลิลิตร|cc)$/.test(u) ? 'ml' : /^(l|ลิตร)$/.test(u) ? 'l' : '';
+    if (k && l.qty !== '' && l.qty !== null && l.qty !== undefined && isFinite(q)) { var kk = k === 'kg' ? 'g' : k === 'l' ? 'ml' : k; t[kk] = (t[kk] || 0) + q * (k === 'kg' || k === 'l' ? 1000 : 1); n++; }
+    if (Number(l.cost)) { c += Number(l.cost); hasC = true; }
+  });
+  var showQ = n >= 2, showC = showCost && hasC && rows.length > 1;
+  if (!showQ && !showC) return '';
+  var parts = [];
+  if (t.g) parts.push(money(Math.round(t.g * 10) / 10) + ' g');
+  if (t.ml) parts.push(money(Math.round(t.ml * 10) / 10) + ' ml');
+  return '<tfoot><tr><td>' + (LANG === 'my' ? 'စုစုပေါင်း' : 'รวม') + '</td><td class="n" colspan="2">' + (showQ ? parts.join(' · ') : '') + '</td>' + (showCost ? '<td class="n">' + (hasC ? money(c, 2) + ' ฿' : '') + '</td>' : '') + '</tr></tfoot>';
+}
 function showTab(k) {
+  var sec = $('#sec-' + k);
+  if (sec) { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   $$('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.k === k); });
   $$('.tabpane').forEach(function (p) { p.classList.toggle('hidden', p.dataset.k !== k); });
 }
