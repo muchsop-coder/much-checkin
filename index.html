@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
-<script>window.MUCH_API="https://script.google.com/macros/s/AKfycbxm7E3cd74m2vPfRfgv21yOJHj4bFNCx6yhYqUn3fgDASt8yFFnxJV11W15QvhqgnH4/exec";window.MUCH_BUILD="v33";</script>
+<script>window.MUCH_API="https://script.google.com/macros/s/AKfycbxm7E3cd74m2vPfRfgv21yOJHj4bFNCx6yhYqUn3fgDASt8yFFnxJV11W15QvhqgnH4/exec";window.MUCH_BUILD="v34";</script>
 
 
 <meta charset="utf-8">
@@ -340,6 +340,46 @@ table.t td[contenteditable=true]:focus{box-shadow:inset 0 0 0 2px var(--brand)}
   .main{padding:0}
   .print-all .tabpane{display:block!important}
 }
+</style>
+<style>
+ 
+.stock-editor.modal {display:flex;flex-direction:column;overflow:hidden;max-height:92vh;max-height:92dvh;padding:0;isolation:isolate}
+.stock-editor .mh {flex:none;padding:10px 16px 0;margin:0}
+.stock-editor .mh .iconbtn {margin-left:auto}
+.stock-editor #mbody {display:flex;flex-direction:column;min-height:0}
+.stock-editor #stock-order-hint {color:#755524;font-size:14px;line-height:1.5;padding:2px 18px 12px}
+.stock-editor .sie-columns,.stock-editor .siedit {display:grid;grid-template-columns:40px minmax(0,34fr) minmax(0,66fr) 40px;gap:7px;padding:4px 10px;align-items:center}
+.stock-editor .sie-columns {background:#f3ebdc;color:#755524;font-size:14px;padding-block:7px;flex:none}
+.stock-editor .sie-columns b {padding-left:5px;font-weight:600}
+.stock-editor #sie_list {position:relative;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;min-height:0;scrollbar-gutter:stable;scrollbar-color:#c5ad8a transparent}
+.stock-editor .siedit {background:#fffdf9;box-shadow:inset 0 -1px #f1eadf}
+.stock-editor .siedit .input {width:100%;min-width:0;min-height:42px;height:42px;font-size:16px;padding:6px 10px}
+.stock-editor .stock-grip,.stock-editor .sie-delete {display:grid;place-items:center;width:100%;height:44px;border:0;background:none;border-radius:10px;padding:0;cursor:pointer;color:var(--bad)}
+.stock-editor .stock-grip {color:#8b6835;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.stock-editor .stock-grip:hover,.stock-editor .stock-grip:focus-visible,.stock-editor .stock-grip:active {background:#f4ead8}
+.stock-editor .sie-delete:hover {background:#fae7dc}
+.stock-editor button:focus-visible {outline:2px solid var(--brand)}
+.stock-editor button svg {pointer-events:none}
+.stock-editor .stock-sorting * {cursor:grabbing!important;user-select:none}
+.stock-editor .siedit.stock-lift {position:relative;z-index:2;background:#fff1cd;box-shadow:inset 0 0 0 2px #bb8c42,0 3px 10px #62401330;border-radius:11px}
+.stock-editor .stock-lift .stock-grip {color:#764812}
+.stock-editor .sie-footer {flex:none;padding:12px 16px calc(10px + var(--safe-b));border-top:1px solid var(--line)}
+.stock-editor .sie-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stock-editor .sie-actions button {min-height:46px}
+.stock-editor #sie_err:not(:empty) {color:var(--bad);font-size:14px;margin-bottom:8px}
+.stock-editor .sie-footer .tiny {margin-top:8px;text-align:center}
+@media(max-width:540px){
+ .stock-editor .sie-columns,.stock-editor .siedit {grid-template-columns:36px clamp(90px,31vw,125px) minmax(0,1fr) 36px;gap:4px;padding-inline:3px}
+ .stock-editor .siedit .input {padding-inline:6px}
+ .stock-editor .sie-footer {padding-inline:10px}
+ .stock-editor .sie-actions button {padding-inline:6px;font-size:16px}
+}
+@media(max-height:480px){
+ .stock-editor .sie-columns,.stock-editor .sie-footer .tiny {display:none}
+ .stock-editor .mh,.stock-editor .sie-footer {padding-block:3px}
+ .stock-editor #stock-order-hint {font-size:13px;padding-bottom:4px}
+}
+
 </style>
 </head>
 <body>
@@ -2865,21 +2905,203 @@ function editStockItems() {
   S.siEdit = S.sc.items.map(function (i) { return { id: i.id, group: i.group, name: i.name }; });
   drawStockEdit();
 }
+
+
 function drawStockEdit() {
-  var rows = S.siEdit.map(function (it, i) {
-    return '<div class="row siedit" style="gap:6px;margin-bottom:6px"><input class="input" style="width:34%;min-height:42px;font-size:15px" data-g="' + i + '" value="' + esc(it.group) + (LANG === 'my' ? '" placeholder="အမျိုးအစား"><input class="input grow" style="min-height:42px;font-size:15px" data-n="' : '" placeholder="หมวด"><input class="input grow" style="min-height:42px;font-size:15px" data-n="') + i + '" value="' + esc(it.name) + (LANG === 'my' ? '" placeholder="ကုန်ပစ္စည်းအမည်">' : '" placeholder="ชื่อสินค้า">') +
-      '<button class="iconbtn" ' + (i === 0 ? 'disabled' : '') + ' onclick="siMove(' + i + (LANG === 'my' ? ',-1)" aria-label="အပေါ်ရွှေ့"><i class="ti ti-arrow-up"></i></button><button class="iconbtn" onclick="siDel(' : ',-1)" aria-label="เลื่อนขึ้น"><i class="ti ti-arrow-up"></i></button><button class="iconbtn" onclick="siDel(') + i + (LANG === 'my' ? ')" aria-label="ဖျက်"><i class="ti ti-trash" style="color:var(--bad)"></i></button></div>' : ')" aria-label="ลบ"><i class="ti ti-trash" style="color:var(--bad)"></i></button></div>');
-  }).join('');
-  modal((LANG === 'my' ? 'ကုန်ပစ္စည်းစာရင်း ပြင်ရန်' : 'แก้รายการสินค้า'), (LANG === 'my' ? '<p class="tiny" style="margin-top:0">ဖျက်သော ကုန်ပစ္စည်းကို ရေတွက်စာမျက်နှာမှ ဖျောက်ထားမည်၊ မှတ်တမ်းကျန်ရှိမည်</p>' : '<p class="tiny" style="margin-top:0">สินค้าที่ลบจะซ่อนจากหน้านับ แต่ประวัติยังอยู่</p>') + rows + (LANG === 'my' ? '<button class="btn block" onclick="siRead();S.siEdit.push({id:\'\',group:S.siEdit.length?S.siEdit[S.siEdit.length-1].group:\'\',name:\'\'});drawStockEdit();var x=$$(\'.siedit input[data-n]\');x[x.length-1].focus()"><i class="ti ti-plus"></i>ကုန်ပစ္စည်း ထည့်ရန်</button>' : '<button class="btn block" onclick="siRead();S.siEdit.push({id:\'\',group:S.siEdit.length?S.siEdit[S.siEdit.length-1].group:\'\',name:\'\'});drawStockEdit();var x=$$(\'.siedit input[data-n]\');x[x.length-1].focus()"><i class="ti ti-plus"></i>เพิ่มสินค้า</button>') +
-    (LANG === 'my' ? '<div class="err" id="sie_err"></div><button class="btn primary block big" style="margin-top:10px" id="sie_go"><i class="ti ti-device-floppy"></i>သိမ်းရန်</button>' : '<div class="err" id="sie_err"></div><button class="btn primary block big" style="margin-top:10px" id="sie_go"><i class="ti ti-device-floppy"></i>บันทึก</button>'), { sticky: true });
-  $('#sie_go').onclick = function () {
-    siRead();
-    call('saveStockItems', { items: S.siEdit }, { quiet: true }).then(function () { closeModal(); toast((LANG === 'my' ? 'ကုန်ပစ္စည်းစာရင်း သိမ်းပြီး' : 'บันทึกรายการสินค้าแล้ว')); viewStockItems(); }).catch(function (e) { $('#sie_err').textContent = e.message; });
+  if (!S.can.stockIn) return;
+  const say = (th, my) => LANG === 'my' ? my : th;
+  const before = S.siEdit.map(x => ({id:x.id,group:x.group,name:x.name}));
+  const groupText = say('หมวด','အမျိုးအစား'), itemText = say('ชื่อสินค้า','ကုန်ပစ္စည်းအမည်');
+  const help = say('กดค้างที่จุดด้านซ้ายแล้วลากขึ้นลง จัดเสร็จแล้วกดบันทึก','ဘယ်ဘက်ရှိ အစက်များကို ဖိထားပြီး အပေါ်အောက်ဆွဲပါ။ ပြီးလျှင် သိမ်းပါ။');
+  const overlay = modal(say('แก้รายการสินค้า','ကုန်ပစ္စည်းစာရင်း ပြင်ရန်'),
+    `<div id="stock-order-hint">${help}</div>
+    <div class="sie-columns" aria-hidden="true"><span></span><b>${groupText}</b><b>${itemText}</b></div>
+    <div id="sie_list" role="list"></div>
+    <div class="sie-footer">
+      <div id="sie_err" role="alert"></div>
+      <div class="sie-actions">
+        <button type="button" class="btn" id="sie_add"><span aria-hidden="true">＋</span>${say('เพิ่มสินค้า','ကုန်ပစ္စည်း ထည့်ရန်')}</button>
+        <button type="button" class="btn primary" id="sie_go">${say('บันทึก','သိမ်းရန်')}</button>
+      </div>
+      <div class="tiny">${say('สินค้าที่ลบจะซ่อนจากหน้านับ แต่ประวัติยังอยู่','ဖျက်သောပစ္စည်းကို ရေတွက်စာရင်းမှ ဖျောက်ပါမည်။ မှတ်တမ်းကျန်ပါမည်။')}</div>
+    </div>`, {sticky:true});
+  const dialog = overlay.querySelector('.modal');
+  dialog.classList.add('stock-editor');
+  const list = dialog.querySelector('#sie_list'), err = dialog.querySelector('#sie_err');
+  const save = dialog.querySelector('#sie_go'), add = dialog.querySelector('#sie_add');
+  const close = dialog.querySelector('.mh button');
+  close.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+  const gripIcon = '<svg width="20" height="24" viewBox="0 0 20 24" fill="currentColor" aria-hidden="true">' +
+    [5,12,19].map(y => '<circle cx="6.5" cy="'+y+'" r="1.8"/><circle cx="13.5" cy="'+y+'" r="1.8"/>').join('')+'</svg>';
+  const trashIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>';
+  let drag = null, saving = false;
+  function labelRow(row) {
+    const name = row.querySelector('[data-n]').value || itemText;
+    row.querySelector('.stock-grip').setAttribute('aria-label',say('ย้าย ','ရွှေ့ရန် ')+name);
+    row.querySelector('.sie-delete').setAttribute('aria-label',say('ลบ ','ဖျက်ရန် ')+name);
+  }
+  function appendRow(it) {
+    const row = document.createElement('div');
+    row.className='siedit';
+    row.dataset.id=it.id;
+    row.setAttribute('role','listitem');
+    row.innerHTML=`<button type="button" class="stock-grip" aria-describedby="stock-order-hint" aria-keyshortcuts="ArrowUp ArrowDown">${gripIcon}</button>
+      <input class="input" data-g maxlength="60" aria-label="${groupText}" placeholder="${groupText}">
+      <input class="input" data-n maxlength="120" aria-label="${itemText}" placeholder="${itemText}">
+      <button type="button" class="sie-delete">${trashIcon}</button>`;
+    row.querySelector('[data-g]').value=it.group;
+    row.querySelector('[data-n]').value=it.name;
+    labelRow(row);
+    list.appendChild(row);
+    return row;
+  }
+  function readRow(row) {
+    return {id:row.dataset.id,group:row.querySelector('[data-g]').value.trim(),name:row.querySelector('[data-n]').value.trim()};
+  }
+  before.forEach(appendRow);
+  list.oninput = e => { err.textContent=''; if(e.target.hasAttribute('data-n'))labelRow(e.target.closest('.siedit')); };
+  add.onclick = () => {
+    if(saving || drag) return;
+    const group = list.lastElementChild ? readRow(list.lastElementChild).group : '';
+    const row = appendRow({id:'',group,name:''});
+    list.scrollTop=list.scrollHeight;
+    row.querySelector('[data-n]').focus({preventScroll:true});
+    err.textContent='';
+  };
+  list.onclick = e => {
+    const btn = e.target.closest('.sie-delete');
+    if (!btn || saving || drag) return;
+    const row=btn.closest('.siedit');
+    row.remove();
+    err.textContent='';
+  };
+  function reveal(row) {
+    if (row.offsetTop < list.scrollTop) list.scrollTop=row.offsetTop;
+    else if (row.offsetTop+row.offsetHeight>list.scrollTop+list.clientHeight)
+      list.scrollTop=row.offsetTop+row.offsetHeight-list.clientHeight;
+  }
+  function place() {
+    const {row,y,offset}=drag;
+    const rect=list.getBoundingClientRect(),h=row.offsetHeight;
+    const top=Math.max(rect.top,Math.min(y-offset,rect.bottom-h));
+    let other;
+    while((other=row.previousElementSibling) && top<other.getBoundingClientRect().top+other.offsetHeight/2-3)
+      list.insertBefore(row,other);
+    while((other=row.nextElementSibling) && top+h>other.getBoundingClientRect().top+other.offsetHeight/2+3)
+      list.insertBefore(row,other.nextElementSibling);
+    row.style.transform='translateY('+(top-rect.top+list.scrollTop-row.offsetTop)+'px)';
+  }
+  function autoScroll() {
+    if (!drag || !drag.active) return;
+    if (!list.isConnected) { finish(false); return; }
+    const box=list.getBoundingClientRect();
+    const edge=Math.min(44,box.height/5);
+    const distance=drag.y-Math.max(box.top+edge,Math.min(drag.y,box.bottom-edge));
+    if (distance && Math.abs(drag.y-drag.startY)>5) {
+      list.scrollTop+=Math.max(-13,Math.min(13,distance/3));
+      place();
+    }
+    drag.raf=requestAnimationFrame(autoScroll);
+  }
+  function finish(keep) {
+    if (!drag) return;
+    const state=drag;
+    drag=null;
+    clearTimeout(state.timer);
+    cancelAnimationFrame(state.raf);
+    if (list.hasPointerCapture(state.pointer)) list.releasePointerCapture(state.pointer);
+    if (!state.active) return;
+    const row=state.row;
+    row.style.transform='';
+    row.classList.remove('stock-lift');
+    list.classList.remove('stock-sorting');
+    if (!keep) {
+      list.insertBefore(row,state.next);
+      list.scrollTop=state.scroll;
+    } else reveal(row);
+  }
+  list.onpointerdown = e => {
+    const grip=e.target.closest('.stock-grip');
+    if (!grip || !e.isPrimary || e.button!==0 || drag || saving) return;
+    e.preventDefault();
+    const row=grip.closest('.siedit');
+    
+    list.setPointerCapture(e.pointerId);
+    drag={row,pointer:e.pointerId,startY:e.clientY,x:e.clientX,y:e.clientY,
+      scroll:list.scrollTop,next:row.nextElementSibling,active:false};
+    drag.timer=setTimeout(()=>{
+      if (!list.isConnected || !drag) return finish(false);
+      drag.offset=drag.startY-row.getBoundingClientRect().top;
+      drag.active=true;
+      row.classList.add('stock-lift');
+      list.classList.add('stock-sorting');
+      autoScroll();
+    },320);
+  };
+  list.onpointermove = e => {
+    if (!drag || e.pointerId!==drag.pointer) return;
+    drag.y=e.clientY;
+    if (drag.active) place();
+    else if (Math.abs(e.clientX-drag.x)>10 || Math.abs(e.clientY-drag.startY)>10) finish(false);
+  };
+  list.onpointerup = e => { if(drag && e.pointerId===drag.pointer) finish(true); };
+  list.onpointercancel = list.onlostpointercapture = e => { if(drag && e.pointerId===drag.pointer) finish(false); };
+  list.oncontextmenu = e => { if(e.target.closest('.stock-grip') || drag)e.preventDefault(); };
+  list.onkeydown = e => {
+    const grip=e.target.closest('.stock-grip');
+    if(!grip || saving || drag || !['ArrowUp','ArrowDown'].includes(e.key))return;
+    e.preventDefault();
+    const row=grip.closest('.siedit'),up=e.key==='ArrowUp';
+    const other=up?row.previousElementSibling:row.nextElementSibling;
+    if(!other)return;
+    list.insertBefore(row,up?other:other.nextSibling);
+    grip.focus({preventScroll:true});
+    reveal(row);
+  };
+  function escape(e) {
+    if (drag && e.key==='Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(false); }
+  }
+  function cancel() { finish(false); }
+  window.addEventListener('keydown',escape,true);
+  window.addEventListener('blur',cancel);
+  const cleanup = new MutationObserver(()=>{
+    if (overlay.isConnected) return;
+    cancel();
+    window.removeEventListener('keydown',escape,true);
+    window.removeEventListener('blur',cancel);
+    cleanup.disconnect();
+  });
+  cleanup.observe(document.body,{childList:true});
+  save.onclick = async () => {
+    if (saving || drag) return;
+    const items=Array.from(list.children,readRow);
+    if(!items.length) { err.textContent=say('ต้องมีสินค้าอย่างน้อย 1 รายการ','အနည်းဆုံး တစ်ခုလိုပါသည်');return; }
+    const empty=items.findIndex(it=>!it.name);
+    if(empty>=0) {
+      err.textContent=say('กรุณาใส่ชื่อสินค้า หรือลบแถวว่าง','အမည်ဖြည့်ပါ သို့မဟုတ် အလွတ်တန်း ဖျက်ပါ');
+      const row=list.children[empty];
+      reveal(row);
+      row.querySelector('[data-n]').focus({preventScroll:true});
+      return;
+    }
+    saving=close.disabled=add.disabled=save.disabled=list.inert=true;
+    try {
+      const saved=await call('saveStockItems',{items,before},{quiet:true});
+      if (!overlay.isConnected) return;
+      const active=new Set(saved.map(x=>x.id));
+      for (const old of before) if(!active.has(old.id) && S.smVal) delete S.smVal[old.id];
+      S.sc.items=saved;
+      closeModal();
+      drawStockMoves();
+      toast(say('บันทึกรายการสินค้าแล้ว','ကုန်ပစ္စည်းစာရင်း သိမ်းပြီး'));
+    } catch(e) {
+      err.textContent=/stockChanged/.test(e.message) ? say('มีคนแก้รายการก่อนหน้านี้ กรุณาเปิดหน้าสต็อกใหม่','စာရင်းပြောင်းသွားပါပြီ။ စတော့စာမျက်နှာ ပြန်ဖွင့်ပါ') : e.message;
+    } finally {
+      saving=close.disabled=add.disabled=save.disabled=list.inert=false;
+    }
   };
 }
-function siRead() { $$('.siedit input[data-g]').forEach(function (x) { S.siEdit[+x.dataset.g].group = x.value; }); $$('.siedit input[data-n]').forEach(function (x) { S.siEdit[+x.dataset.n].name = x.value; }); }
-function siMove(i, d) { siRead(); var a = S.siEdit, t = a[i]; a[i] = a[i + d]; a[i + d] = t; drawStockEdit(); }
-function siDel(i) { siRead(); S.siEdit.splice(i, 1); drawStockEdit(); }
+
 
  
 var SALES_CH = [['promptpay', (LANG === 'my' ? 'PromptPay' : 'พร้อมเพย์'), 'ti-qrcode'], ['bag', (LANG === 'my' ? 'ငွေအိတ် (ถุงเงิน)' : 'ถุงเงิน'), 'ti-wallet'], ['transfer', (LANG === 'my' ? 'လွှဲငွေ' : 'โอน'), 'ti-building-bank'], ['cash', (LANG === 'my' ? 'ငွေသား' : 'เงินสด'), 'ti-cash']];
